@@ -29,6 +29,7 @@ interface CardProps {
   delay: number;
 
   variant?: "default" | "sticker";
+  selected?: boolean;
 
   onClick?: () => void;
 }
