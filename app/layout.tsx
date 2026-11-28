@@ -24,9 +24,9 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Naman Patel — Developer & Designer",
+  title: "bullshi",
   description:
-    "Interactive portfolio of Naman Patel — developer and designer building creative digital experiences.",
+    "idk description lol",
 };
 
 export default function RootLayout({
