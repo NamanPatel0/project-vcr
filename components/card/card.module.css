@@ -1,793 +1,417 @@
 .card {
-
-  position:absolute;
-
-  display:flex;
-  flex-direction:column;
-
-  border-radius:36px;
-
-  overflow:hidden;
-
-  user-select:none;
-
-  cursor:none;
-
-  border:none;
-  outline:none;
-
-  box-shadow:
-    0 25px 60px rgba(0,0,0,.08);
-
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border-radius: 36px;
+  overflow: hidden;
+  user-select: none;
+  border: none;
+  outline: none;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.08);
   transition:
-    border-radius 1s cubic-bezier(.22,1,.36,1),
-    box-shadow .35s;
-
+    border-radius 1s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s;
 }
-
-
 
 /* ---------- glass ---------- */
 
-
 .card::before {
-
-  content:"";
-
-  position:absolute;
-
-  inset:0;
-
-  border-radius:inherit;
-
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255,255,255,.38),
-      rgba(255,255,255,.08)
-    );
-
-  pointer-events:none;
-
-  z-index:0;
-
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.38),
+    rgba(255, 255, 255, 0.08)
+  );
+  pointer-events: none;
+  z-index: 0;
 }
-
 
 .sticker::before {
-
-  display:none;
-
+  display: none;
 }
 
+/* ---------- work (viewfinder) ---------- */
 
+.work {
+  background: #111;
+}
+
+.work::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0)
+  );
+}
+
+.work .content {
+  justify-content: center;
+}
+
+.card.work h1 {
+  color: white;
+  position: relative;
+  z-index: 20;
+}
 
 /* ---------- default ---------- */
 
-
 .content {
-
-  position:relative;
-
-  z-index:2;
-
-  display:flex;
-
-  flex-direction:column;
-
-  justify-content:flex-start;
-
-  height:100%;
-
-  padding:38px;
-
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: 100%;
+  padding: 38px;
 }
-
-
 
 .card h1 {
-
-  margin:0;
-
-  font-size:2.75rem;
-
-  font-weight:600;
-
-  line-height:1;
-
-  letter-spacing:-.05em;
-
-  color:#232323;
-
+  margin: 0;
+  font-size: 2.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: #232323;
 }
-
-
-
-/* ---------- camera locked ---------- */
-
-
-.card:has(.cameraTop) {
-
-  background:#111;
-
-}
-
-
-
-.card:has(.cameraTop)::before {
-
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255,255,255,.08),
-      rgba(255,255,255,0)
-    );
-
-}
-
-
-
-.card:has(.cameraTop) .content {
-
-  justify-content:center;
-
-}
-
-
-
-.card:has(.cameraTop) h1 {
-
-  color:white;
-
-}
-
-
 
 /* ---------- sticker ---------- */
 
-
 .sticker {
-
-  padding:0;
-
-  background:#faf7f2;
-
-  border-radius:36px;
-
+  padding: 0;
+  background: #faf7f2;
+  border-radius: 36px;
 }
-
-
 
 /* ---------- sticker header ---------- */
 
-
 .redMorph {
-
-  position:relative;
-
-  z-index:5;
-
-  height:112px;
-
-  width:100%;
-
-  flex-shrink:0;
-
-  background:#ef4f43;
-
-  color:white;
-
-  padding:22px 28px 0;
-
-  border-radius:36px 36px 0 0;
-
-  overflow:hidden;
-
+  position: relative;
+  z-index: 5;
+  height: 112px;
+  width: 100%;
+  flex-shrink: 0;
+  background: #ef4f43;
+  color: white;
+  padding: 22px 28px 0;
+  border-radius: 36px 36px 0 0;
+  overflow: hidden;
 }
-
 
 .redMorph h2 {
-
-  margin:0;
-
-  font-size:2.4rem;
-
-  font-weight:800;
-
-  line-height:1;
-
+  margin: 0;
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1;
 }
-
 
 .redMorph p {
-
-  margin:6px 0 0;
-
-  font-size:1.25rem;
-
-  font-weight:500;
-
+  margin: 6px 0 0;
+  font-size: 1.25rem;
+  font-weight: 500;
 }
-
-
 
 /* ---------- sticker body ---------- */
 
-
 .stickerBody {
-
-  padding:20px 28px 70px;
-
+  padding: 20px 28px 70px;
 }
-
-
 
 .stickerBody h1 {
-
-  margin:0;
-
-  font-size:3rem;
-
-  font-weight:700;
-
-  letter-spacing:-.055em;
-
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 700;
+  letter-spacing: -0.055em;
 }
-
-
 
 /* ---------- ticker ---------- */
 
-
 .cardTicker {
-
-  position:absolute;
-
-  left:0;
-
-  right:0;
-
-  bottom:12px;
-
-  height:20px;
-
-  overflow:hidden;
-
-  z-index:50;
-
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  height: 20px;
+  overflow: hidden;
+  z-index: 50;
 }
-
-
 
 .track {
-
-  display:flex;
-
-  width:max-content;
-
-  white-space:nowrap;
-
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
 }
-
-
 
 .track span {
-
-  padding-right:1.1rem;
-
-  font-size:.95rem;
-
-  color:rgba(35,35,35,.58);
-
+  padding-right: 1.1rem;
+  font-size: 0.95rem;
+  color: rgba(35, 35, 35, 0.58);
 }
+
 .sticker .track span {
-
-  color:#111;
-
+  color: #111;
 }
-
-
 
 /* ---------- camera HUD ---------- */
 
-
 .cameraTop {
-
-  position:absolute;
-
-  top:28px;
-
-  left:32px;
-
-  right:32px;
-
-  display:flex;
-
-  justify-content:space-between;
-
-  align-items:center;
-
-  font-size:.7rem;
-
-  font-weight:600;
-
-  letter-spacing:.12em;
-
-  color:rgba(255,255,255,.45);
-
+  position: absolute;
+  top: 28px;
+  left: 32px;
+  right: 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.45);
 }
-
-
 
 .rec {
-
-  color:#ff4d4d;
-
-  animation:pulse 2s infinite;
-
+  color: #ff4d4d;
+  animation: pulse 2s infinite;
 }
-
-
 
 .cameraBottom {
-
-  position:absolute;
-
-  bottom:28px;
-
-  left:32px;
-
-  right:32px;
-
-  display:flex;
-
-  justify-content:space-between;
-
-  align-items:center;
-
-  font-size:.7rem;
-
-  letter-spacing:.08em;
-
-  color:rgba(255,255,255,.55);
-
+  position: absolute;
+  bottom: 28px;
+  left: 32px;
+  right: 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
 }
-
-
 
 .workTicker {
-
-  position:absolute;
-
-  left:0;
-
-  right:0;
-
-  top:60%;
-
-  height:22px;
-
-  overflow:hidden;
-
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 60%;
+  height: 22px;
+  overflow: hidden;
 }
-
-
 
 .workTicker span {
-
-  color:rgba(255,255,255,.65);
-
+  color: rgba(255, 255, 255, 0.65);
 }
-
-
 
 /* ---------- battery ---------- */
 
-
 .battery {
-
-  position:absolute;
-
-  bottom:58px;
-
-  left:32px;
-
-  display:flex;
-
-  align-items:center;
-
-  gap:8px;
-
-  font-size:.7rem;
-
-  font-weight:600;
-
-  color:rgba(255,255,255,.55);
-
+  position: absolute;
+  bottom: 58px;
+  left: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
 }
-
-
 
 .greenBars {
-
-  color:#4cff70;
-
-  letter-spacing:.08em;
-
+  color: #4cff70;
+  letter-spacing: 0.08em;
 }
-
-
 
 /* ---------- contact ---------- */
 
-
 .centered {
-
-  justify-content:center;
-
-  align-items:center;
-
+  justify-content: center;
+  align-items: center;
 }
-
-
 
 .centered .content {
-
-  display:flex;
-
-  justify-content:center;
-
-  align-items:center;
-
-  width:100%;
-
-  height:100%;
-
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
 }
-
-
 
 /* ---------- terminal ---------- */
 
-
 .card:has(.terminal) {
-
-  background:#012456;
-
+  background: #012456;
 }
-
-
 
 .card:has(.terminal)::before {
-
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255,255,255,.1),
-      rgba(255,255,255,0)
-    );
-
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0)
+  );
 }
-
-
 
 .terminal {
-
-  position:absolute;
-
-  inset:0;
-
-  display:flex;
-
-  flex-direction:column;
-
-  color:white;
-
-  z-index:10;
-
-  overflow:hidden;
-
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  color: white;
+  z-index: 10;
+  overflow: hidden;
 }
-
-
 
 /* windows title */
 
-
 .windowBar {
-
-  height:42px;
-
-  flex-shrink:0;
-
-  background:#29479b;
-
-  display:flex;
-
-  align-items:center;
-
-  justify-content:space-between;
-
-  padding:0 18px;
-
-  font-size:1rem;
-
-  font-weight:700;
-
+  height: 42px;
+  flex-shrink: 0;
+  background: #29479b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  font-size: 1rem;
+  font-weight: 700;
 }
-
-
 
 .windowTitle {
-
-  font-family:inherit;
-
+  font-family: inherit;
 }
-
-
 
 .online {
-
-  font-size:.7rem;
-
-  letter-spacing:.08em;
-
-  color:#6dff8a;
-
-  font-weight:700;
-
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: #6dff8a;
+  font-weight: 700;
 }
-
-
 
 /* powershell area */
 
-
 .terminalBody {
-
-  flex:1;
-
-  padding:0 22px 18px;
-
-  overflow:hidden;
-
-  display:flex;
-
-  align-items:flex-start;
-
-  font-family:
-    "Cascadia Code",
-    "Courier New",
-    monospace;
-
+  flex: 1;
+  padding: 0 22px 18px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  font-family: "Cascadia Code", "Courier New", monospace;
 }
-
-
 
 .terminalBody pre {
-
-  margin:0;
-
-  width:100%;
-
-  max-height:100%;
-
-  overflow:hidden;
-
-  white-space:pre-wrap;
-
-  font-size:.82rem;
-
-  line-height:1.55;
-
+  margin: 0;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-size: 0.82rem;
+  line-height: 1.55;
 }
-
-
 
 /* cursor */
 
-
 .cursor {
-
-  display:inline-block;
-
-  animation:blink .8s infinite;
-
+  display: inline-block;
+  animation: blink 0.8s infinite;
 }
-
-
 
 @keyframes blink {
-
   50% {
-
-    opacity:0;
-
+    opacity: 0;
   }
-
 }
-
-
 
 /* animations */
 
-
 @keyframes pulse {
-
   50% {
-
-    opacity:.35;
-
+    opacity: 0.35;
   }
-
-}
-
-
-
-/* locked camera text */
-
-
-.card:has(.cameraTop) h1 {
-
-  color:white !important;
-
-  position:relative;
-
-  z-index:20;
-
 }
 
 /* ---------- sticky note ---------- */
 
 .note {
-
-  position:absolute;
-
-  inset:0;
-
-  display:flex;
-
-  justify-content:center;
-
-  align-items:center;
-
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
-
 
 .paper {
-
-  position:relative;
-
-  width:100%;
-
-  height:100%;
-
-  background:#ffe36b;
-
-  border-radius:36px;
-
-  overflow:hidden;
-
-  box-shadow:
-    inset 0 -2px 8px rgba(0,0,0,.05);
-
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #ffe36b;
+  border-radius: 36px;
+  overflow: hidden;
+  box-shadow: inset 0 -2px 8px rgba(0, 0, 0, 0.05);
 }
-
 
 /* notebook lines */
 
 .noteLines {
-
-  position:absolute;
-
-  inset:0;
-
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 23px,
-      rgba(0,0,0,.22) 24px
-    );
-
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 23px,
+    rgba(0, 0, 0, 0.22) 24px
+  );
 }
-
 
 /* red margin */
 
 .noteLines::before {
-
-  content:"";
-
-  position:absolute;
-
-  top:0;
-
-  bottom:0;
-
-  left:34px;
-
-  width:2px;
-
-  background:rgba(255,92,92,.45);
-
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 34px;
+  width: 2px;
+  background: rgba(255, 92, 92, 0.45);
 }
-
 
 /* push pin */
 
 .pin {
-
-  position:absolute;
-
-  top:16px;
-
-  right:16px;
-
-  width:22px;
-
-  height:22px;
-
-  border-radius:50%;
-
-  background:#bdbdbd;
-
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #bdbdbd;
   box-shadow:
-    inset -2px -2px 4px rgba(0,0,0,.22),
-    inset 2px 2px 4px rgba(255,255,255,.85),
-    0 3px 8px rgba(0,0,0,.18);
-
-  z-index:20;
-
+    inset -2px -2px 4px rgba(0, 0, 0, 0.22),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.85),
+    0 3px 8px rgba(0, 0, 0, 0.18);
+  z-index: 20;
 }
-
 
 /* tiny shadow under the pin */
 
 .pin::after {
-
-  content:"";
-
-  position:absolute;
-
-  left:50%;
-
-  top:50%;
-
-  width:8px;
-
-  height:8px;
-
-  border-radius:50%;
-
-  transform:translate(-50%,-50%);
-
-  background:rgba(0,0,0,.15);
-
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0, 0, 0, 0.15);
 }
 
-
 .noteTitle {
-
-  position:absolute;
-
-  left:56px;
-
-  top:48px;
-
-  margin:0;
-
-  font-size:2rem;
-
-  line-height:1;
-
-  font-weight:800;
-
-  color:#494949;
-
-  letter-spacing:-.03em;
-
-font-family: "Caveat", cursive;
-font-size:2.2rem;
-font-weight:700;
+  position: absolute;
+  left: 56px;
+  top: 48px;
+  margin: 0;
+  font-family: var(--font-caveat), cursive;
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: #494949;
 }
