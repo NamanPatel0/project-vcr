@@ -1,15 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
-
-const QUIRKS = [
-  "currently: tinkering & shipping",
-  "fuel: caffeine + late nights",
-  "vibe: curious about everything",
-];
 
 const fadeInUp = {
   hidden: { opacity: 1, y: 0 },
@@ -22,11 +15,6 @@ const fadeInUp = {
 
 export default function AboutPage() {
   const router = useRouter();
-  const [quirkIndex, setQuirkIndex] = useState(0);
-
-  const cycleQuirk = () => {
-    setQuirkIndex((prev) => (prev + 1) % QUIRKS.length);
-  };
 
   return (
     <main className={styles.page}>
@@ -67,57 +55,44 @@ export default function AboutPage() {
           animate="visible"
         >
           <p>
-            i’m naman i write code and design dumb shit at 2am when my eyes are
-            burning like sandpaper and my brain is <strong>half-fermented</strong>{" "}
-            , making awful choices and weirdly sharp layouts.
+            I write code and design dumb shi at crisp 2am right before I have an
+            exam at 8am in the morning because im just built like that or my
+            brain is just too smooth to prepare for shi.
           </p>
           <p>
-            i love architecture and new-futurism and breaking design conventions
-            because neat little boxes ts pmo so bad i want to chew drywall, so i
-            bend things out of shape and make them <strong>schismatic</strong>{" "}
-            just to see what snaps.
+            I love architecture, neo-gothic, baroque, art deco, indo-sarascenic,
+            brutalist, maybe even bauhaus a little, all sorts of architecture. I
+            once read the whole wiki page of the Cologne Cathedral and then went
+            down the spiral of how up until like the last 200 years, most of the
+            tallest buildings in history were actually curches because of their
+            spire.
           </p>
           <p>
-            i have at least 40 tabs open at any given moment btw, and hundreds
-            of pins all over delhi on google maps—food spots, random alleys,
-            places i saved myself—and i’ll probably throw a screenshot up here
-            like an unhinged crime board so nobody thinks i’m making up my own
-            city.
+            I also love studying internet design styles, frutiger metro, frutiger
+            aero, dark aero, y2k, cybercore, metalheart, EVERYTHING they were
+            all so kewl
           </p>
           <p>
-            i listen to tyler the creator, malcolm todd and again&amp;again
-            until my ears ring like i stood next to a jet engine, starving while i
-            code because eating gets in the way of whatever unhinged plot i’m
-            cooking, plus i brush my teeth for 30 minutes minimum which is
-            genuinely <strong>unhinged</strong> behavior for someone running on
-            zero sleep.
+            I have atleast 40 different tabs open at any given moment, god save
+            my ram, I love saving pins and markers on the places I&apos;ve been
+            to, I have a HUGE list of places and art galleries to visit in delhi
+            and a decent list of resturants and street food stalls.
           </p>
           <p>
-            growing up i played battlefield bad company 2, and i really like
-            watch dogs 2, battlefield hardline, teardown, the crew 2, assetto
-            corsa and forza horizon—fh3 is my absolute fav but i spent the most
-            hours in fh5 during lockdown.
+            I listen to tyler the creator, vansire, malcolm todd,
+            again&amp;again, some childish gambino here and there while
+            brushing for straight up an hour at times lololol.
           </p>
           <p>
-            i grew up on transformers and shi, transporter, the whole fast and
-            furious series, baby driver and pretty much every car movie out
-            there—i’ve watched cars and tokyo drift at least 300 times each.
+            grew up playing battlefield bad company 2, burnout paradise, LOVE LOVE
+            LOVE watch dogs 2, fh3 and assetto corsa.
+          </p>
+          <p>
+            and um I&apos;ve followed all the fast &amp; furious movies very
+            religiously along with transformers. saying I&apos;ve seen tokyo drift
+            and cars 1 like a thousand times wont be too far fetched.
           </p>
         </motion.div>
-
-        <motion.button
-          type="button"
-          className={styles.quirkPill}
-          data-cursor="hidden"
-          onClick={cycleQuirk}
-          variants={fadeInUp}
-          initial="hidden"
-          animate="visible"
-          whileTap={{ scale: 0.96, rotate: -1 }}
-        >
-          <span className={styles.quirkDot} />
-          <span>{QUIRKS[quirkIndex]}</span>
-        </motion.button>
       </section>
     </main>
   );

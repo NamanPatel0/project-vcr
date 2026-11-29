@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type WheelEvent,
+} from "react";
 import styles from "./phone.module.css";
 
 const HOLD_TO_UNLOCK_MS = 620;
+const SHADE_DRAG_DISTANCE = 260;
 
 const FINGERPRINT_PATHS = [
   "M12 3a9 9 0 0 0-9 9c0 1.4.2 2.8.5 4",
@@ -39,6 +47,150 @@ interface ParodyAppConfig {
   actionLabel: string;
   actionResponses: string[];
 }
+
+interface GridAppItem {
+  id: ParodyAppId;
+  label: string;
+  petrol?: boolean;
+}
+
+interface PhoneProps {
+  flashlight?: boolean;
+  onFlashlightChange?: (next: boolean) => void;
+}
+
+const GRID_APPS: GridAppItem[] = [
+  { id: "ubr", label: "Ubr", petrol: true },
+  { id: "instaslam", label: "Instaslam" },
+  { id: "spootify", label: "Spootify" },
+  { id: "chroam", label: "Chroam" },
+  { id: "mapz", label: "Mapz" },
+  { id: "snaptalk", label: "Snaptalk" },
+];
+
+const PARODY_APPS: Record<ParodyAppId, ParodyAppConfig> = {
+  ubr: {
+    name: "Ubr",
+    badge: "0 drivers nearby",
+    metaLeft: "PICKUP: CURB",
+    metaRight: "SURGE 3.4x",
+    cardTitle: "No one wanna give you a ride lil bro",
+    cardBody:
+      "3 drivers saw your pickup pin, made eye contact with the map, and immediately went offline.",
+    nudgeLabel: "DISPATCH NOTE",
+    nudgeText: "Walk 18 mins or pay extra for emotional support.",
+    actionLabel: "Beg For Ride",
+    actionResponses: [
+      "Driver #1 declined: 'too far (400m)'",
+      "Driver #2 accepted then cancelled 2s later",
+      "Still 0 cars. Maybe try walking lil bro.",
+    ],
+  },
+  instaslam: {
+    name: "Instaslam",
+    badge: "@coldfries.jpg · 4m ago",
+    metaLeft: "FAKE POST",
+    metaRight: "2 LIKES",
+    cardTitle: "Ate cold fries over the open fridge at 1:40am",
+    cardBody:
+      "Caption: 'healing era'. Below this post: 14 sponsored ads for posture belts and electrolyte packets.",
+    nudgeLabel: "TAKE SOME TIME OFF BRO",
+    nudgeText:
+      "You've scrolled 600 feet of identical clips. Take some time off bro.",
+    actionLabel: "Touch Grass",
+    actionResponses: [
+      "You closed the feed... then reopened it by muscle memory.",
+      "Nudge ignored: 'just one more reel'",
+      "Screen time warning dismissed successfully.",
+    ],
+  },
+  spootify: {
+    name: "Spootify",
+    badge: "Track 1 of 68",
+    metaLeft: "02:14 / 03:49",
+    metaRight: "LOOP 1",
+    cardTitle: "3am Ceiling Fan (Slowed + Reverb)",
+    cardBody:
+      "Smart Shuffle turned itself back on and played a podcast ad right in the middle of the drop.",
+    nudgeLabel: "WRAPPED ROAST",
+    nudgeText: "You listened to the same song 19 times before noon.",
+    actionLabel: "Skip Song",
+    actionResponses: [
+      "Skipped to a song you've skipped 14 times before.",
+      "Smart Shuffle added a gym playlist you never asked for.",
+      "Back to Track 1. No escape.",
+    ],
+  },
+  chroam: {
+    name: "Chroam",
+    badge: "52 tabs · Aw, Snap!",
+    metaLeft: "ERR_OUT_OF_MEMORY",
+    metaRight: "RAM 99.4%",
+    cardTitle: "This tab ran out of memory trying to load a button",
+    cardBody:
+      "49 tabs are still spinning, 2 are error pages, and 1 is a documentation page from 2019.",
+    nudgeLabel: "TAB MANAGER",
+    nudgeText: "Closing 1 tab frees 0.00 MB and opens 2 more.",
+    actionLabel: "Close Tab",
+    actionResponses: [
+      "Closed 1 tab. Accidentally opened 2 new ones.",
+      "Tab crashed while trying to show the crash screen.",
+      "Fan spin speed: takeoff imminent.",
+    ],
+  },
+  mapz: {
+    name: "Mapz",
+    badge: "Rerouting...",
+    metaLeft: "+26 MIN DELAY",
+    metaRight: "ALLEY MODE",
+    cardTitle: "Fastest route: +26 min via 'a quick shortcut'",
+    cardBody:
+      "Turns left into a narrow lane with a speed bump every 3 meters and a dead end.",
+    nudgeLabel: "LIVE TRAFFIC",
+    nudgeText: "Recalculating after you missed a turn that didn't exist.",
+    actionLabel: "Trust Mapz",
+    actionResponses: [
+      "Turn right onto a wall. Then merge onto hope.",
+      "Arrival time moved 9 minutes later for no reason.",
+      "You have arrived at a locked gate.",
+    ],
+  },
+  snaptalk: {
+    name: "Snaptalk",
+    badge: "Streak: 0 days",
+    metaLeft: "SNAP · 11S AGO",
+    metaRight: "LEFT ON READ",
+    cardTitle: "1 unread snap from 'bro'",
+    cardBody:
+      "A 0.2-second pitch-black frame with nothing written on it. Delivered 3 hours ago.",
+    nudgeLabel: "STREAK EXPIRED",
+    nudgeText: "Streak lost because nobody sent a ceiling photo today.",
+    actionLabel: "Reply '💀'",
+    actionResponses: [
+      "Sent '💀'. Delivered. Left on read.",
+      "Sent a blurry shoe photo to try to save it.",
+      "Typing indicator appeared for 1 second and vanished.",
+    ],
+  },
+};
+
+const PARODY_NOTIFICATIONS = [
+  {
+    meta: "Ubr · 2m ago",
+    title: "No one wanna give you a ride lil bro",
+    body: "Surge active anyway. Try asking nicely.",
+  },
+  {
+    meta: "Instaslam · 14m ago",
+    title: "Take some time off bro",
+    body: "Fake post loaded + 11 reels you already watched.",
+  },
+  {
+    meta: "Spootify · Now",
+    title: "Daylist: moody late-night main character",
+    body: "Autoplay queued 47 songs you skipped last week.",
+  },
+];
 
 function ParodyLogo({ id }: { id: ParodyAppId }) {
   switch (id) {
@@ -156,15 +308,7 @@ function ParodyLogo({ id }: { id: ParodyAppId }) {
   }
 }
 
-function FingerprintScanner({
-  unlocked,
-  onUnlock,
-  onLock,
-}: {
-  unlocked: boolean;
-  onUnlock: () => void;
-  onLock: () => void;
-}) {
+function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
   const [holding, setHolding] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -185,18 +329,14 @@ function FingerprintScanner({
     }
   };
 
-  useEffect(() => {
-    return () => clearTimers();
-  }, []);
+  useEffect(() => clearTimers, []);
 
   const showQuickTapError = () => {
     setFailed(false);
     if (errorTimerRef.current !== null) {
       window.clearTimeout(errorTimerRef.current);
     }
-    window.requestAnimationFrame(() => {
-      setFailed(true);
-    });
+    window.requestAnimationFrame(() => setFailed(true));
     errorTimerRef.current = window.setTimeout(() => {
       setFailed(false);
       errorTimerRef.current = null;
@@ -205,8 +345,8 @@ function FingerprintScanner({
 
   const stepHold = (now: number) => {
     if (holdStartRef.current === null) return;
-    const elapsed = now - holdStartRef.current;
-    const pct = Math.min(1, elapsed / HOLD_TO_UNLOCK_MS);
+
+    const pct = Math.min(1, (now - holdStartRef.current) / HOLD_TO_UNLOCK_MS);
     setHoldProgress(pct);
 
     if (pct >= 1) {
@@ -222,14 +362,8 @@ function FingerprintScanner({
     rafRef.current = window.requestAnimationFrame(stepHold);
   };
 
-  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-
-    if (unlocked) {
-      onLock();
-      return;
-    }
-
     clearTimers();
     setFailed(false);
     unlockedRef.current = false;
@@ -239,9 +373,7 @@ function FingerprintScanner({
     rafRef.current = window.requestAnimationFrame(stepHold);
   };
 
-  const handlePointerUpOrCancel = (
-    event: React.PointerEvent<HTMLButtonElement>
-  ) => {
+  const handlePointerUpOrCancel = (event: PointerEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (!holding) return;
 
@@ -255,14 +387,10 @@ function FingerprintScanner({
     setHolding(false);
     setHoldProgress(0);
 
-    if (!wasUnlocked && !unlocked) {
+    if (!wasUnlocked) {
       showQuickTapError();
     }
   };
-
-  if (unlocked) {
-    return null;
-  }
 
   const totalRidges = FINGERPRINT_PATHS.length;
   const activeRidgesCount = holding
@@ -341,117 +469,6 @@ function FingerprintScanner({
   );
 }
 
-interface PhoneProps {
-  flashlight?: boolean;
-  onFlashlightChange?: (next: boolean) => void;
-}
-
-const PARODY_APPS: Record<ParodyAppId, ParodyAppConfig> = {
-  ubr: {
-    name: "Ubr",
-    badge: "0 drivers nearby",
-    metaLeft: "PICKUP: CURB",
-    metaRight: "SURGE 3.4x",
-    cardTitle: "No one wanna give you a ride lil bro",
-    cardBody:
-      "3 drivers saw your pickup pin, made eye contact with the map, and immediately went offline.",
-    nudgeLabel: "DISPATCH NOTE",
-    nudgeText: "Walk 18 mins or pay extra for emotional support.",
-    actionLabel: "Beg For Ride",
-    actionResponses: [
-      "Driver #1 declined: 'too far (400m)'",
-      "Driver #2 accepted then cancelled 2s later",
-      "Still 0 cars. Maybe try walking lil bro.",
-    ],
-  },
-  instaslam: {
-    name: "Instaslam",
-    badge: "@coldfries.jpg · 4m ago",
-    metaLeft: "FAKE POST",
-    metaRight: "2 LIKES",
-    cardTitle: "Ate cold fries over the open fridge at 1:40am",
-    cardBody:
-      "Caption: 'healing era'. Below this post: 14 sponsored ads for posture belts and electrolyte packets.",
-    nudgeLabel: "TAKE SOME TIME OFF BRO",
-    nudgeText:
-      "You've scrolled 600 feet of identical clips. Take some time off bro.",
-    actionLabel: "Touch Grass",
-    actionResponses: [
-      "You closed the feed... then reopened it by muscle memory.",
-      "Nudge ignored: 'just one more reel'",
-      "Screen time warning dismissed successfully.",
-    ],
-  },
-  spootify: {
-    name: "Spootify",
-    badge: "Track 1 of 68",
-    metaLeft: "02:14 / 03:49",
-    metaRight: "LOOP 1",
-    cardTitle: "3am Ceiling Fan (Slowed + Reverb)",
-    cardBody:
-      "Smart Shuffle turned itself back on and played a podcast ad right in the middle of the drop.",
-    nudgeLabel: "WRAPPED ROAST",
-    nudgeText: "You listened to the same song 19 times before noon.",
-    actionLabel: "Skip Song",
-    actionResponses: [
-      "Skipped to a song you've skipped 14 times before.",
-      "Smart Shuffle added a gym playlist you never asked for.",
-      "Back to Track 1. No escape.",
-    ],
-  },
-  chroam: {
-    name: "Chroam",
-    badge: "52 tabs · Aw, Snap!",
-    metaLeft: "ERR_OUT_OF_MEMORY",
-    metaRight: "RAM 99.4%",
-    cardTitle: "This tab ran out of memory trying to load a button",
-    cardBody:
-      "49 tabs are still spinning, 2 are error pages, and 1 is a documentation page from 2019.",
-    nudgeLabel: "TAB MANAGER",
-    nudgeText: "Closing 1 tab frees 0.00 MB and opens 2 more.",
-    actionLabel: "Close Tab",
-    actionResponses: [
-      "Closed 1 tab. Accidentally opened 2 new ones.",
-      "Tab crashed while trying to show the crash screen.",
-      "Fan spin speed: takeoff imminent.",
-    ],
-  },
-  mapz: {
-    name: "Mapz",
-    badge: "Rerouting...",
-    metaLeft: "+26 MIN DELAY",
-    metaRight: "ALLEY MODE",
-    cardTitle: "Fastest route: +26 min via 'a quick shortcut'",
-    cardBody:
-      "Turns left into a narrow lane with a speed bump every 3 meters and a dead end.",
-    nudgeLabel: "LIVE TRAFFIC",
-    nudgeText: "Recalculating after you missed a turn that didn't exist.",
-    actionLabel: "Trust Mapz",
-    actionResponses: [
-      "Turn right onto a wall. Then merge onto hope.",
-      "Arrival time moved 9 minutes later for no reason.",
-      "You have arrived at a locked gate.",
-    ],
-  },
-  snaptalk: {
-    name: "Snaptalk",
-    badge: "Streak: 0 days",
-    metaLeft: "SNAP · 11S AGO",
-    metaRight: "LEFT ON READ",
-    cardTitle: "1 unread snap from 'bro'",
-    cardBody:
-      "A 0.2-second pitch-black frame with nothing written on it. Delivered 3 hours ago.",
-    nudgeLabel: "STREAK EXPIRED",
-    nudgeText: "Streak lost because nobody sent a ceiling photo today.",
-    actionLabel: "Reply '💀'",
-    actionResponses: [
-      "Sent '💀'. Delivered. Left on read.",
-      "Sent a blurry shoe photo to try to save it.",
-      "Typing indicator appeared for 1 second and vanished.",
-    ],
-  },
-};
-
 export default function Phone({
   flashlight: controlledFlashlight,
   onFlashlightChange,
@@ -479,7 +496,9 @@ export default function Phone({
   const [cameraFlash, setCameraFlash] = useState(false);
 
   const flashlight =
-    controlledFlashlight !== undefined ? controlledFlashlight : internalFlashlight;
+    controlledFlashlight !== undefined
+      ? controlledFlashlight
+      : internalFlashlight;
 
   const setFlashlight = (next: boolean | ((prev: boolean) => boolean)) => {
     const resolved = typeof next === "function" ? next(flashlight) : next;
@@ -494,13 +513,11 @@ export default function Phone({
   const dragStartProgress = useRef(0);
   const cameraTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const launchRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     setTime(new Date());
-
-    const timer = window.setInterval(() => {
-      setTime(new Date());
-    }, 1000);
+    const timer = window.setInterval(() => setTime(new Date()), 1000);
 
     return () => {
       window.clearInterval(timer);
@@ -510,16 +527,16 @@ export default function Phone({
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
       }
+      if (launchRafRef.current !== null) {
+        window.cancelAnimationFrame(launchRafRef.current);
+      }
     };
   }, []);
 
   const hours = time ? time.getHours() : 0;
   const minutes = time ? time.getMinutes() : 0;
-
-  // Strictly 12-hour clock with two digits
   const hour = time ? (hours % 12 || 12).toString().padStart(2, "0") : "--";
   const minute = time ? minutes.toString().padStart(2, "0") : "--";
-
   const date = time
     ? time.toLocaleDateString(undefined, {
         weekday: "short",
@@ -546,15 +563,20 @@ export default function Phone({
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    if (launchRafRef.current !== null) {
+      window.cancelAnimationFrame(launchRafRef.current);
+      launchRafRef.current = null;
+    }
 
     if (el && screenRef.current) {
       const elRect = el.getBoundingClientRect();
       const screenRect = screenRef.current.getBoundingClientRect();
       const cx = elRect.left + elRect.width / 2 - screenRect.left;
       const cy = elRect.top + elRect.height / 2 - screenRect.top;
-      const xPct = Math.max(8, Math.min(92, (cx / screenRect.width) * 100));
-      const yPct = Math.max(8, Math.min(92, (cy / screenRect.height) * 100));
-      setOrigin({ xPct, yPct });
+      setOrigin({
+        xPct: Math.max(8, Math.min(92, (cx / screenRect.width) * 100)),
+        yPct: Math.max(8, Math.min(92, (cy / screenRect.height) * 100)),
+      });
     } else {
       setOrigin({ xPct: 50, yPct: 50 });
     }
@@ -563,14 +585,19 @@ export default function Phone({
     setActiveApp(appId);
     setAppExpanded(false);
 
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
+    launchRafRef.current = window.requestAnimationFrame(() => {
+      launchRafRef.current = window.requestAnimationFrame(() => {
         setAppExpanded(true);
+        launchRafRef.current = null;
       });
     });
   };
 
   const dismissAppToCircle = () => {
+    if (launchRafRef.current !== null) {
+      window.cancelAnimationFrame(launchRafRef.current);
+      launchRafRef.current = null;
+    }
     setAppExpanded(false);
     setActionStep(0);
     if (closeTimerRef.current !== null) {
@@ -609,7 +636,7 @@ export default function Phone({
     }, 220);
   };
 
-  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
     if (event.deltaY > 15 && !shadeOpen) {
       openShade();
     } else if (event.deltaY < -15 && shadeOpen) {
@@ -617,69 +644,46 @@ export default function Phone({
     }
   };
 
-  const handleScreenPointerDown = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
+  const handleScreenPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (shadeOpen) return;
 
     const rect = event.currentTarget.getBoundingClientRect();
-    const localY = event.clientY - rect.top;
-
-    if (localY > 100) return;
+    if (event.clientY - rect.top > 100) return;
 
     dragStartY.current = event.clientY;
     dragStartProgress.current = 0;
-
     setShadeDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const handleScreenPointerMove = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
+  const handleScreenPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!shadeDragging || shadeOpen) return;
-
     const distance = event.clientY - dragStartY.current;
-
-    if (distance <= 0) {
-      setShadeProgress(0);
-      return;
-    }
-
-    setShadeProgress(Math.min(1, distance / 260));
+    setShadeProgress(
+      distance <= 0 ? 0 : Math.min(1, distance / SHADE_DRAG_DISTANCE)
+    );
   };
 
-  const handleShadePointerDown = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
+  const handleShadePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     dragStartY.current = event.clientY;
     dragStartProgress.current = shadeProgress;
-
     setShadeDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const handleShadePointerMove = (
-    event: React.PointerEvent<HTMLDivElement>
-  ) => {
+  const handleShadePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!shadeDragging) return;
-
     const distance = event.clientY - dragStartY.current;
-    const progressChange = distance / 260;
-
     const nextProgress = Math.max(
       0,
-      Math.min(1, dragStartProgress.current + progressChange)
+      Math.min(1, dragStartProgress.current + distance / SHADE_DRAG_DISTANCE)
     );
-
     setShadeProgress(nextProgress);
   };
 
   const finishShadeDrag = () => {
     if (!shadeDragging) return;
-
     setShadeDragging(false);
-
     if (shadeProgress >= 0.35) {
       openShade();
     } else {
@@ -688,31 +692,16 @@ export default function Phone({
   };
 
   const stopPropagation = (
-    event: React.PointerEvent<HTMLButtonElement | HTMLInputElement>
+    event: PointerEvent<HTMLButtonElement | HTMLInputElement | HTMLDivElement>
   ) => {
     event.stopPropagation();
   };
 
   const shadeVisible = shadeOpen || shadeProgress > 0;
-
-  const gridApps: {
-    id: ParodyAppId;
-    label: string;
-    petrol?: boolean;
-  }[] = [
-    { id: "ubr", label: "Ubr", petrol: true },
-    { id: "instaslam", label: "Instaslam" },
-    { id: "spootify", label: "Spootify" },
-    { id: "chroam", label: "Chroam" },
-    { id: "mapz", label: "Mapz" },
-    { id: "snaptalk", label: "Snaptalk" },
-  ];
-
-  const visibleApps = searchFilter.trim()
-    ? gridApps.filter((app) =>
-        app.label.toLowerCase().includes(searchFilter.trim().toLowerCase())
-      )
-    : gridApps;
+  const query = searchFilter.trim().toLowerCase();
+  const visibleApps = query
+    ? GRID_APPS.filter((app) => app.label.toLowerCase().includes(query))
+    : GRID_APPS;
 
   const currentApp = activeApp ? PARODY_APPS[activeApp] : null;
   const activeReply =
@@ -723,6 +712,58 @@ export default function Phone({
       : null;
 
   const appThemeClass = activeApp ? styles[`theme_${activeApp}`] : "";
+
+  const quickSettingsItems = [
+    {
+      title: "Internet",
+      sub: airplaneMode
+        ? "Airplane on"
+        : wifi
+          ? "HomeWiFi-5G"
+          : "Disconnected",
+      icon: "⌁",
+      active: wifi && !airplaneMode,
+      onClick: () => {
+        if (airplaneMode) setAirplaneMode(false);
+        setWifi((current) => !current);
+      },
+    },
+    {
+      title: "Flashlight",
+      sub: flashlight ? "BG beam on" : "Off",
+      icon: "☀",
+      active: flashlight,
+      onClick: () => setFlashlight((current) => !current),
+    },
+    {
+      title: "Modes",
+      sub: doNotDisturb ? "Quiet on" : "Normal",
+      icon: "−",
+      active: doNotDisturb,
+      onClick: () => setDoNotDisturb((current) => !current),
+    },
+    {
+      title: "Bluetooth",
+      sub: bluetooth ? "Pixel Buds" : "Off",
+      icon: "ᛒ",
+      active: bluetooth,
+      onClick: () => setBluetooth((current) => !current),
+    },
+    {
+      title: "Airplane",
+      sub: airplaneMode ? "On" : "Off",
+      icon: "✈",
+      active: airplaneMode,
+      onClick: () => setAirplaneMode((current) => !current),
+    },
+    {
+      title: "Quick Share",
+      sub: "Nearby",
+      icon: "◉",
+      active: false,
+      onClick: triggerCamera,
+    },
+  ];
 
   return (
     <div className={styles.phone}>
@@ -735,7 +776,6 @@ export default function Phone({
         onPointerUp={finishShadeDrag}
         onPointerCancel={finishShadeDrag}
       >
-        {/* Blurred lockscreen wallpaper once unlocked */}
         <div
           className={`${styles.blurredWallpaperLayer} ${
             unlocked ? styles.blurredWallpaperActive : ""
@@ -771,16 +811,11 @@ export default function Phone({
                 <span className={styles.hour}>{hour}</span>
                 <span className={styles.minute}>{minute}</span>
               </div>
-
               <div className={styles.date}>{date}</div>
               <div className={styles.weather}>28° · Mostly clear</div>
             </div>
 
-            <FingerprintScanner
-              unlocked={unlocked}
-              onUnlock={handleUnlock}
-              onLock={handleLock}
-            />
+            <FingerprintScanner onUnlock={handleUnlock} />
 
             <div className={styles.bottomControls}>
               <button
@@ -814,11 +849,7 @@ export default function Phone({
             </div>
           </>
         ) : (
-          <div
-            className={styles.homeScreen}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            {/* Top M3 Widgets: Pixel Buds + Weather */}
+          <div className={styles.homeScreen} onPointerDown={stopPropagation}>
             <div className={styles.widgetRow}>
               <button
                 type="button"
@@ -850,7 +881,6 @@ export default function Phone({
               </button>
             </div>
 
-            {/* M3 Search Pill */}
             <div className={styles.m3SearchPill}>
               <span className={styles.searchIcon}>🔍</span>
               <input
@@ -874,7 +904,6 @@ export default function Phone({
               )}
             </div>
 
-            {/* 4-Column M3 Expressive Circle Grid */}
             <div className={styles.m3AppGrid}>
               {visibleApps.map((app) => (
                 <button
@@ -923,7 +952,6 @@ export default function Phone({
               </button>
             </div>
 
-            {/* Bottom M3 Dock */}
             <div className={styles.m3Dock}>
               <button
                 type="button"
@@ -936,7 +964,9 @@ export default function Phone({
               <button
                 type="button"
                 className={styles.dockIconBtn}
-                onClick={(e) => launchAppFromElement("instaslam", e.currentTarget)}
+                onClick={(e) =>
+                  launchAppFromElement("instaslam", e.currentTarget)
+                }
                 aria-label="Open Instaslam"
               >
                 <ParodyLogo id="instaslam" />
@@ -959,7 +989,6 @@ export default function Phone({
               </button>
             </div>
 
-            {/* CIRCULAR EXPANDING PARODY APP SURFACE WITH DISTINCT PER-APP UI */}
             {activeApp && currentApp && (
               <div
                 className={`${styles.circularAppOverlay} ${appThemeClass} ${
@@ -969,7 +998,7 @@ export default function Phone({
                   {
                     "--expand-x": `${origin.xPct}%`,
                     "--expand-y": `${origin.yPct}%`,
-                  } as React.CSSProperties
+                  } as CSSProperties
                 }
               >
                 <div className={styles.appSurfaceTop}>
@@ -1055,7 +1084,6 @@ export default function Phone({
           <span className={styles.homeIndicator} />
         </button>
 
-        {/* ACTION CENTER — SLATE / PETROL + PARODY NOTIFICATIONS */}
         <div
           className={`${styles.notificationShade} ${
             shadeOpen ? styles.notificationShadeOpen : ""
@@ -1098,7 +1126,7 @@ export default function Phone({
 
           <div
             className={styles.brightnessRow}
-            onPointerDown={(e) => e.stopPropagation()}
+            onPointerDown={stopPropagation}
           >
             <div
               className={styles.brightnessActiveFill}
@@ -1119,147 +1147,30 @@ export default function Phone({
           </div>
 
           <div className={styles.quickSettings}>
-            <button
-              type="button"
-              tabIndex={shadeVisible ? 0 : -1}
-              aria-pressed={wifi && !airplaneMode}
-              className={`${styles.quickSetting} ${
-                wifi && !airplaneMode
-                  ? styles.quickSettingPetrol
-                  : styles.quickSettingSlate
-              }`}
-              onPointerDown={stopPropagation}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (airplaneMode) setAirplaneMode(false);
-                setWifi((current) => !current);
-              }}
-            >
-              <span className={styles.quickSettingIcon}>⌁</span>
-              <span className={styles.quickSettingText}>
-                <span className={styles.quickSettingTitle}>Internet</span>
-                <span className={styles.quickSettingSub}>
-                  {airplaneMode
-                    ? "Airplane on"
-                    : wifi
-                      ? "HomeWiFi-5G"
-                      : "Disconnected"}
+            {quickSettingsItems.map((item) => (
+              <button
+                key={item.title}
+                type="button"
+                tabIndex={shadeVisible ? 0 : -1}
+                aria-pressed={item.active}
+                className={`${styles.quickSetting} ${
+                  item.active
+                    ? styles.quickSettingPetrol
+                    : styles.quickSettingSlate
+                }`}
+                onPointerDown={stopPropagation}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  item.onClick();
+                }}
+              >
+                <span className={styles.quickSettingIcon}>{item.icon}</span>
+                <span className={styles.quickSettingText}>
+                  <span className={styles.quickSettingTitle}>{item.title}</span>
+                  <span className={styles.quickSettingSub}>{item.sub}</span>
                 </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={shadeVisible ? 0 : -1}
-              aria-pressed={flashlight}
-              className={`${styles.quickSetting} ${
-                flashlight
-                  ? styles.quickSettingPetrol
-                  : styles.quickSettingSlate
-              }`}
-              onPointerDown={stopPropagation}
-              onClick={(event) => {
-                event.stopPropagation();
-                setFlashlight((current) => !current);
-              }}
-            >
-              <span className={styles.quickSettingIcon}>☀</span>
-              <span className={styles.quickSettingText}>
-                <span className={styles.quickSettingTitle}>Flashlight</span>
-                <span className={styles.quickSettingSub}>
-                  {flashlight ? "BG beam on" : "Off"}
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={shadeVisible ? 0 : -1}
-              aria-pressed={doNotDisturb}
-              className={`${styles.quickSetting} ${
-                doNotDisturb
-                  ? styles.quickSettingPetrol
-                  : styles.quickSettingSlate
-              }`}
-              onPointerDown={stopPropagation}
-              onClick={(event) => {
-                event.stopPropagation();
-                setDoNotDisturb((current) => !current);
-              }}
-            >
-              <span className={styles.quickSettingIcon}>−</span>
-              <span className={styles.quickSettingText}>
-                <span className={styles.quickSettingTitle}>Modes</span>
-                <span className={styles.quickSettingSub}>
-                  {doNotDisturb ? "Quiet on" : "Normal"}
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={shadeVisible ? 0 : -1}
-              aria-pressed={bluetooth}
-              className={`${styles.quickSetting} ${
-                bluetooth
-                  ? styles.quickSettingPetrol
-                  : styles.quickSettingSlate
-              }`}
-              onPointerDown={stopPropagation}
-              onClick={(event) => {
-                event.stopPropagation();
-                setBluetooth((current) => !current);
-              }}
-            >
-              <span className={styles.quickSettingIcon}>ᛒ</span>
-              <span className={styles.quickSettingText}>
-                <span className={styles.quickSettingTitle}>Bluetooth</span>
-                <span className={styles.quickSettingSub}>
-                  {bluetooth ? "Pixel Buds" : "Off"}
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={shadeVisible ? 0 : -1}
-              aria-pressed={airplaneMode}
-              className={`${styles.quickSetting} ${
-                airplaneMode
-                  ? styles.quickSettingPetrol
-                  : styles.quickSettingSlate
-              }`}
-              onPointerDown={stopPropagation}
-              onClick={(event) => {
-                event.stopPropagation();
-                setAirplaneMode((current) => !current);
-              }}
-            >
-              <span className={styles.quickSettingIcon}>✈</span>
-              <span className={styles.quickSettingText}>
-                <span className={styles.quickSettingTitle}>Airplane</span>
-                <span className={styles.quickSettingSub}>
-                  {airplaneMode ? "On" : "Off"}
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              tabIndex={shadeVisible ? 0 : -1}
-              className={`${styles.quickSetting} ${styles.quickSettingSlate}`}
-              onPointerDown={stopPropagation}
-              onClick={(event) => {
-                event.stopPropagation();
-                triggerCamera();
-              }}
-            >
-              <span className={styles.quickSettingIcon}>◉</span>
-              <span className={styles.quickSettingText}>
-                <span className={styles.quickSettingTitle}>Quick Share</span>
-                <span className={styles.quickSettingSub}>Nearby</span>
-              </span>
-            </button>
+              </button>
+            ))}
           </div>
 
           <div className={styles.notifSectionHeader}>
@@ -1279,35 +1190,13 @@ export default function Phone({
 
           {!clearedNotifs ? (
             <div className={styles.notifStack}>
-              <div className={styles.notifCard}>
-                <div className={styles.notifMeta}>Ubr · 2m ago</div>
-                <div className={styles.notifTitle}>
-                  No one wanna give you a ride lil bro
+              {PARODY_NOTIFICATIONS.map((notif) => (
+                <div key={notif.meta} className={styles.notifCard}>
+                  <div className={styles.notifMeta}>{notif.meta}</div>
+                  <div className={styles.notifTitle}>{notif.title}</div>
+                  <div className={styles.notifBody}>{notif.body}</div>
                 </div>
-                <div className={styles.notifBody}>
-                  Surge active anyway. Try asking nicely.
-                </div>
-              </div>
-
-              <div className={styles.notifCard}>
-                <div className={styles.notifMeta}>Instaslam · 14m ago</div>
-                <div className={styles.notifTitle}>
-                  Take some time off bro
-                </div>
-                <div className={styles.notifBody}>
-                  Fake post loaded + 11 reels you already watched.
-                </div>
-              </div>
-
-              <div className={styles.notifCard}>
-                <div className={styles.notifMeta}>Spootify · Now</div>
-                <div className={styles.notifTitle}>
-                  Daylist: moody late-night main character
-                </div>
-                <div className={styles.notifBody}>
-                  Autoplay queued 47 songs you skipped last week.
-                </div>
-              </div>
+              ))}
             </div>
           ) : (
             <div className={styles.notifEmpty}>No notifications</div>

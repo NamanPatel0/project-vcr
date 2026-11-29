@@ -151,11 +151,8 @@ function RedSpillOverlay({
   const titleOpacity = useTransform(progress, [0.52, 0.78], [0, 1]);
   const titleY = useTransform(progress, [0.52, 0.78], [8, 0]);
 
-  const bioOpacity = useTransform(progress, [0.58, 0.82], [0, 1]);
-  const bioY = useTransform(progress, [0.58, 0.82], [8, 0]);
-
-  const pillOpacity = useTransform(progress, [0.64, 0.86], [0, 1]);
-  const pillY = useTransform(progress, [0.64, 0.86], [6, 0]);
+  const bioOpacity = useTransform(progress, [0.58, 0.86], [0, 1]);
+  const bioY = useTransform(progress, [0.58, 0.86], [8, 0]);
 
   const bodyTop = snapshot.targetTop + 104;
 
@@ -350,71 +347,43 @@ function RedSpillOverlay({
           }}
         >
           <p style={{ margin: "0 0 18px" }}>
-            i’m naman i write code and design dumb shit at 2am when my eyes are
-            burning like sandpaper and my brain is <strong>half-fermented</strong>{" "}
-            , making awful choices and weirdly sharp layouts.
+            I write code and design dumb shi at crisp 2am right before I have an
+            exam at 8am in the morning because im just built like that or my
+            brain is just too smooth to prepare for shi.
           </p>
           <p style={{ margin: "0 0 18px" }}>
-            i love architecture and new-futurism and breaking design conventions
-            because neat little boxes ts pmo so bad i want to chew drywall, so i
-            bend things out of shape and make them <strong>schismatic</strong>{" "}
-            just to see what snaps.
+            I love architecture, neo-gothic, baroque, art deco, indo-sarascenic,
+            brutalist, maybe even bauhaus a little, all sorts of architecture. I
+            once read the whole wiki page of the Cologne Cathedral and then went
+            down the spiral of how up until like the last 200 years, most of the
+            tallest buildings in history were actually curches because of their
+            spire.
           </p>
           <p style={{ margin: "0 0 18px" }}>
-            i have at least 40 tabs open at any given moment btw, and hundreds
-            of pins all over delhi on google maps—food spots, random alleys,
-            places i saved myself—and i’ll probably throw a screenshot up here
-            like an unhinged crime board so nobody thinks i’m making up my own
-            city.
+            I also love studying internet design styles, frutiger metro, frutiger
+            aero, dark aero, y2k, cybercore, metalheart, EVERYTHING they were
+            all so kewl
           </p>
           <p style={{ margin: "0 0 18px" }}>
-            i listen to tyler the creator, malcolm todd and again&amp;again
-            until my ears ring like i stood next to a jet engine, starving while i
-            code because eating gets in the way of whatever unhinged plot i’m
-            cooking, plus i brush my teeth for 30 minutes minimum which is
-            genuinely <strong>unhinged</strong> behavior for someone running on
-            zero sleep.
+            I have atleast 40 different tabs open at any given moment, god save
+            my ram, I love saving pins and markers on the places I&apos;ve been
+            to, I have a HUGE list of places and art galleries to visit in delhi
+            and a decent list of resturants and street food stalls.
           </p>
           <p style={{ margin: "0 0 18px" }}>
-            growing up i played battlefield bad company 2, and i really like
-            watch dogs 2, battlefield hardline, teardown, the crew 2, assetto
-            corsa and forza horizon—fh3 is my absolute fav but i spent the most
-            hours in fh5 during lockdown.
+            I listen to tyler the creator, vansire, malcolm todd,
+            again&amp;again, some childish gambino here and there while
+            brushing for straight up an hour at times lololol.
+          </p>
+          <p style={{ margin: "0 0 18px" }}>
+            grew up playing battlefield bad company 2, burnout paradise, LOVE LOVE
+            LOVE watch dogs 2, fh3 and assetto corsa.
           </p>
           <p style={{ margin: 0 }}>
-            i grew up on transformers and shi, transporter, the whole fast and
-            furious series, baby driver and pretty much every car movie out
-            there—i’ve watched cars and tokyo drift at least 300 times each.
+            and um I&apos;ve followed all the fast &amp; furious movies very
+            religiously along with transformers. saying I&apos;ve seen tokyo drift
+            and cars 1 like a thousand times wont be too far fetched.
           </p>
-        </motion.div>
-
-        <motion.div
-          style={{
-            marginTop: 28,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "10px 18px",
-            borderRadius: 999,
-            border: "1px solid rgba(255, 255, 255, 0.35)",
-            background: "rgba(255, 255, 255, 0.14)",
-            fontSize: "0.95rem",
-            fontWeight: 600,
-            opacity: pillOpacity,
-            y: pillY,
-            willChange: "transform, opacity",
-          }}
-        >
-          <span
-            style={{
-              width: 9,
-              height: 9,
-              borderRadius: "50%",
-              background: "#ffd166",
-              boxShadow: "0 0 10px rgba(255, 209, 102, 0.85)",
-            }}
-          />
-          <span>currently: tinkering &amp; shipping</span>
         </motion.div>
       </div>
     </div>
