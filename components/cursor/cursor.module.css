@@ -1,28 +1,22 @@
 .cursor {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: white;
+  mix-blend-mode: difference;
+  pointer-events: none;
+  z-index: 999999;
+  opacity: 0;
+  will-change: transform;
+  transform-origin: center;
+}
 
-  position:fixed;
-
-  top:0;
-  left:0;
-
-  width:18px;
-  height:18px;
-
-  border-radius:50%;
-
-  background:white;
-
-  mix-blend-mode:difference;
-
-  pointer-events:none;
-
-  z-index:999999;
-
-  will-change:
-    transform,
-    width,
-    height;
-
-  transform-origin:center;
-
+@media (hover: hover) and (pointer: fine) {
+  .cursor {
+    display: block;
+  }
 }

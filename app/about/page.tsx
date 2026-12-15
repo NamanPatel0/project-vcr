@@ -4,15 +4,6 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
 
-const fadeInUp = {
-  hidden: { opacity: 1, y: 0 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0 },
-  },
-};
-
 export default function AboutPage() {
   const router = useRouter();
 
@@ -21,7 +12,6 @@ export default function AboutPage() {
       <motion.button
         type="button"
         className={styles.back}
-        data-cursor="hidden"
         onClick={() => router.push("/")}
         initial={{ opacity: 0, y: -72 }}
         animate={{ opacity: 1, y: 0 }}
@@ -40,20 +30,9 @@ export default function AboutPage() {
           <p>my name is</p>
         </div>
 
-        <motion.h1
-          variants={fadeInUp}
-          initial="hidden"
-          animate="visible"
-        >
-          Naman Patel
-        </motion.h1>
+        <h1>Naman Patel</h1>
 
-        <motion.div
-          className={styles.bio}
-          variants={fadeInUp}
-          initial="hidden"
-          animate="visible"
-        >
+        <div className={styles.bio}>
           <p>
             I write code and design dumb shi at crisp 2am right before I have an
             exam at 8am in the morning because im just built like that or my
@@ -92,7 +71,7 @@ export default function AboutPage() {
             religiously along with transformers. saying I&apos;ve seen tokyo drift
             and cars 1 like a thousand times wont be too far fetched.
           </p>
-        </motion.div>
+        </div>
       </section>
     </main>
   );

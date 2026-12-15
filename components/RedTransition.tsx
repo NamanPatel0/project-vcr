@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -36,7 +37,6 @@ interface Snapshot {
 
 interface TransitionContextValue {
   startRedHold: (sourceEl: HTMLElement | null, href: string) => void;
-  isTransitioning: boolean;
 }
 
 const TransitionContext = createContext<TransitionContextValue | null>(null);
@@ -402,6 +402,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   const phaseRef = useRef<"idle" | "holding" | "reversing" | "committed">(
     "idle"
   );
+  const snapshotRef = useRef<Snapshot | null>(null);
   const targetHrefRef = useRef<string | null>(null);
   const controlsRef = useRef<AnimationPlaybackControls | null>(null);
   const nudgeXControlsRef = useRef<AnimationPlaybackControls | null>(null);
@@ -449,6 +450,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       onComplete: () => {
         if (phaseRef.current === "reversing") {
           updatePhase("idle");
+          snapshotRef.current = null;
           setSnapshot(null);
           targetHrefRef.current = null;
         }
@@ -467,11 +469,13 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (phaseRef.current === "reversing" && snapshot) {
+      if (phaseRef.current === "reversing" && snapshotRef.current) {
         const remaining = 1 - progress.get();
         const currentVel = progress.getVelocity();
 
         controlsRef.current?.stop();
+        nudgeXControlsRef.current?.stop();
+        nudgeYControlsRef.current?.stop();
         updatePhase("holding");
 
         controlsRef.current = animate(progress, 1, {
@@ -526,7 +530,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       pointerNudgeX.set(0);
       pointerNudgeY.set(0);
       targetHrefRef.current = href;
-      setSnapshot({
+      const nextSnapshot: Snapshot = {
         top: centerY - height / 2,
         left: centerX - width / 2,
         width,
@@ -539,7 +543,9 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         initialCircleScale,
         targetLeft,
         targetTop,
-      });
+      };
+      snapshotRef.current = nextSnapshot;
+      setSnapshot(nextSnapshot);
 
       updatePhase("holding");
 
@@ -555,8 +561,16 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         },
       });
     },
-    [pointerNudgeX, pointerNudgeY, progress, router, snapshot, updatePhase]
+    [pointerNudgeX, pointerNudgeY, progress, router, updatePhase]
   );
+
+  useEffect(() => {
+    return () => {
+      controlsRef.current?.stop();
+      nudgeXControlsRef.current?.stop();
+      nudgeYControlsRef.current?.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== "holding") return;
@@ -596,16 +610,17 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       pathname === targetHrefRef.current
     ) {
       updatePhase("idle");
+      snapshotRef.current = null;
       setSnapshot(null);
       targetHrefRef.current = null;
       progress.set(0);
     }
   }, [pathname, phase, progress, updatePhase]);
 
+  const contextValue = useMemo(() => ({ startRedHold }), [startRedHold]);
+
   return (
-    <TransitionContext.Provider
-      value={{ startRedHold, isTransitioning: phase !== "idle" }}
-    >
+    <TransitionContext.Provider value={contextValue}>
       {children}
       {phase !== "idle" && snapshot && (
         <RedSpillOverlay

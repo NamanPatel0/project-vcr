@@ -70,8 +70,6 @@ export const workspaceCards: WorkspaceCard[] = [
 
     title: "other projectss",
 
-    subtitle: undefined,
-
     x: "16%",
     y: "59%",
 

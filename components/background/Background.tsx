@@ -9,10 +9,7 @@ export default function Background() {
   return (
     <div
       className="absolute inset-0 overflow-hidden"
-      style={{
-        background: "#f8f8f6",
-        transition: "background-color 0.25s ease",
-      }}
+      style={{ background: "#f8f8f6" }}
     >
       {/* Background spotlight beam projected from the phone's torch */}
       <div

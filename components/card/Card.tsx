@@ -29,9 +29,6 @@ interface CardProps {
   delay: number;
 
   variant?: "default" | "sticker";
-  selected?: boolean;
-
-  onClick?: () => void;
 }
 
 export default function Card({
@@ -51,8 +48,6 @@ export default function Card({
   delay,
 
   variant = "default",
-
-  onClick,
 }: CardProps) {
   const isSticker = variant === "sticker";
 
@@ -79,7 +74,6 @@ export default function Card({
 
   return (
     <motion.div
-      layout
       data-card
       className={`
         ${styles.card}
@@ -130,11 +124,6 @@ export default function Card({
           ease: "easeInOut",
           delay,
         },
-
-        layout: {
-          duration: 1.1,
-          ease: [0.22, 1, 0.36, 1],
-        },
       }}
       whileHover={{ y: -10 }}
       onHoverStart={() => setHovered(true)}
@@ -143,10 +132,6 @@ export default function Card({
         if (isSticker && e.button === 0) {
           startRedHold(redRef.current, "/about");
         }
-      }}
-      onClick={() => {
-        if (isSticker) return;
-        onClick?.();
       }}
     >
       {isSticker ? (

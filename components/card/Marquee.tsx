@@ -35,7 +35,7 @@ export default function Marquee({
     window.addEventListener("resize", measure);
 
     return () => window.removeEventListener("resize", measure);
-  }, []);
+  }, [text]);
 
   useEffect(() => {
     targetSpeed.current = hovered ? 55 : 40;
@@ -49,7 +49,7 @@ export default function Marquee({
         lastTime.current = time;
       }
 
-      const delta = (time - lastTime.current) / 1000;
+      const delta = Math.min(0.1, (time - lastTime.current) / 1000);
       lastTime.current = time;
 
       speed.current +=
@@ -85,7 +85,7 @@ export default function Marquee({
   );
 
   return (
-    <div className={styles.ticker}>
+    <div>
       <div ref={trackRef} className={styles.track}>
         <div
           ref={sequenceRef}

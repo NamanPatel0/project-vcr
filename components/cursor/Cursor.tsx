@@ -3,201 +3,84 @@
 import { useEffect, useRef } from "react";
 import styles from "./cursor.module.css";
 
+const REST_SIZE = 18;
+const HOVER_SIZE = 34;
+const INTERACTIVE_SELECTOR =
+  "[data-card], button, a, [role='button'], input, textarea";
 
 export default function Cursor() {
-
-
   const cursorRef = useRef<HTMLDivElement>(null);
-
-
-  const mouse = useRef({
-    x:0,
-    y:0,
-  });
-
-
-  const position = useRef({
-
-    x:
-      typeof window !== "undefined"
-        ? window.innerWidth / 2
-        : 0,
-
-    y:
-      typeof window !== "undefined"
-        ? window.innerHeight / 2
-        : 0,
-
-  });
-
-
-
-  const targetSize = useRef(18);
-
-  const currentSize = useRef(18);
-
+  const mouse = useRef({ x: 0, y: 0 });
+  const position = useRef({ x: 0, y: 0 });
+  const targetSize = useRef(REST_SIZE);
+  const currentSize = useRef(REST_SIZE);
   const initialized = useRef(false);
+  const frameRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      return;
+    }
 
+    const applyTransform = (x: number, y: number, size: number) => {
+      if (!cursorRef.current) return;
+      cursorRef.current.style.transform = `translate3d(${x - HOVER_SIZE / 2}px, ${y - HOVER_SIZE / 2}px, 0) scale(${size / HOVER_SIZE})`;
+    };
 
-  useEffect(()=>{
+    const animate = () => {
+      const dx = mouse.current.x - position.current.x;
+      const dy = mouse.current.y - position.current.y;
+      const ds = targetSize.current - currentSize.current;
 
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05 && Math.abs(ds) < 0.05) {
+        position.current.x = mouse.current.x;
+        position.current.y = mouse.current.y;
+        currentSize.current = targetSize.current;
+        applyTransform(position.current.x, position.current.y, currentSize.current);
+        frameRef.current = null;
+        return;
+      }
 
-    const handleMouseMove = (e:MouseEvent)=>{
+      position.current.x += dx * 0.14;
+      position.current.y += dy * 0.14;
+      currentSize.current += ds * 0.18;
 
+      applyTransform(position.current.x, position.current.y, currentSize.current);
+      frameRef.current = requestAnimationFrame(animate);
+    };
 
+    const handleMouseMove = (e: MouseEvent) => {
       mouse.current.x = e.clientX;
-
       mouse.current.y = e.clientY;
 
-
-
-      if(!initialized.current){
-
+      if (!initialized.current) {
         position.current.x = e.clientX;
-
         position.current.y = e.clientY;
-
         initialized.current = true;
-
+        if (cursorRef.current) {
+          cursorRef.current.style.opacity = "1";
+        }
+        applyTransform(e.clientX, e.clientY, currentSize.current);
       }
 
+      const target = e.target instanceof Element ? e.target : null;
+      const clickable = target?.closest(INTERACTIVE_SELECTOR);
+      targetSize.current = clickable ? HOVER_SIZE : REST_SIZE;
 
-
-      const target = e.target as HTMLElement;
-
-
-      const clickable = target.closest(
-
-        "[data-card], button, a, [role='button'], input, textarea"
-
-      );
-
-
-
-      targetSize.current = clickable
-        ? 34
-        : 18;
-
-
-    };
-
-
-
-    window.addEventListener(
-      "mousemove",
-      handleMouseMove
-    );
-
-
-
-    let frame:number;
-
-
-
-    const animate = ()=>{
-
-
-      position.current.x +=
-
-        (
-          mouse.current.x -
-          position.current.x
-
-        ) * 0.14;
-
-
-
-      position.current.y +=
-
-        (
-          mouse.current.y -
-          position.current.y
-
-        ) * 0.14;
-
-
-
-      currentSize.current +=
-
-        (
-          targetSize.current -
-          currentSize.current
-
-        ) * 0.18;
-
-
-
-      if(cursorRef.current){
-
-
-        const size = currentSize.current;
-
-
-
-        cursorRef.current.style.width =
-          `${size}px`;
-
-
-        cursorRef.current.style.height =
-          `${size}px`;
-
-
-
-        cursorRef.current.style.transform =
-
-          `
-          translate3d(
-            ${position.current.x - size / 2}px,
-            ${position.current.y - size / 2}px,
-            0
-          )
-          `;
-
-
+      if (frameRef.current === null) {
+        frameRef.current = requestAnimationFrame(animate);
       }
-
-
-
-      frame = requestAnimationFrame(
-        animate
-      );
-
-
     };
 
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
 
-
-    animate();
-
-
-
-    return()=>{
-
-      cancelAnimationFrame(frame);
-
-      window.removeEventListener(
-        "mousemove",
-        handleMouseMove
-      );
-
+    return () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+      }
+      window.removeEventListener("mousemove", handleMouseMove);
     };
+  }, []);
 
-
-  },[]);
-
-
-
-  return (
-
-    <div
-
-      ref={cursorRef}
-
-      className={styles.cursor}
-
-    />
-
-  );
-
+  return <div ref={cursorRef} className={styles.cursor} />;
 }

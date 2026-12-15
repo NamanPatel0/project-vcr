@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { Caveat, Geist, Geist_Mono } from "next/font/google";
+import { Caveat, Geist } from "next/font/google";
 import "./globals.css";
 
 import Cursor from "@/components/cursor/Cursor";
-import PageTransition from "@/components/PageTransition";
 import { RedTransitionProvider } from "@/components/RedTransition";
 
 
@@ -12,15 +11,10 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["700"],
 });
 
 export const metadata: Metadata = {
@@ -37,15 +31,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${caveat.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-<RedTransitionProvider>
-  
-    <Cursor />
-    <PageTransition>{children}</PageTransition>
-  
-</RedTransitionProvider>
+        <RedTransitionProvider>
+          <Cursor />
+          {children}
+        </RedTransitionProvider>
       </body>
     </html>
   );

@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type PointerEvent,
   type WheelEvent,
@@ -192,6 +193,42 @@ const PARODY_NOTIFICATIONS = [
   },
 ];
 
+function getClockSnapshot() {
+  return Math.floor(Date.now() / 60000);
+}
+
+function getServerClockSnapshot() {
+  return null;
+}
+
+function subscribeToClock(onStoreChange: () => void) {
+  let timerId: number | null = null;
+
+  const scheduleNextTick = () => {
+    const msUntilNextMinute = 60000 - (Date.now() % 60000) + 50;
+    timerId = window.setTimeout(() => {
+      onStoreChange();
+      scheduleNextTick();
+    }, msUntilNextMinute);
+  };
+
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === "visible") {
+      onStoreChange();
+    }
+  };
+
+  scheduleNextTick();
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+
+  return () => {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+    }
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+  };
+}
+
 function ParodyLogo({ id }: { id: ParodyAppId }) {
   switch (id) {
     case "ubr":
@@ -315,6 +352,7 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
 
   const holdStartRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
+  const errorRafRef = useRef<number | null>(null);
   const unlockedRef = useRef(false);
   const errorTimerRef = useRef<number | null>(null);
 
@@ -322,6 +360,10 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+    }
+    if (errorRafRef.current !== null) {
+      window.cancelAnimationFrame(errorRafRef.current);
+      errorRafRef.current = null;
     }
     if (errorTimerRef.current !== null) {
       window.clearTimeout(errorTimerRef.current);
@@ -333,10 +375,16 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
 
   const showQuickTapError = () => {
     setFailed(false);
+    if (errorRafRef.current !== null) {
+      window.cancelAnimationFrame(errorRafRef.current);
+    }
     if (errorTimerRef.current !== null) {
       window.clearTimeout(errorTimerRef.current);
     }
-    window.requestAnimationFrame(() => setFailed(true));
+    errorRafRef.current = window.requestAnimationFrame(() => {
+      errorRafRef.current = null;
+      setFailed(true);
+    });
     errorTimerRef.current = window.setTimeout(() => {
       setFailed(false);
       errorTimerRef.current = null;
@@ -345,7 +393,6 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
 
   const stepHold = (now: number) => {
     if (holdStartRef.current === null) return;
-
     const pct = Math.min(1, (now - holdStartRef.current) / HOLD_TO_UNLOCK_MS);
     setHoldProgress(pct);
 
@@ -473,7 +520,11 @@ export default function Phone({
   flashlight: controlledFlashlight,
   onFlashlightChange,
 }: PhoneProps) {
-  const [time, setTime] = useState<Date | null>(null);
+  const minuteBucket = useSyncExternalStore(
+    subscribeToClock,
+    getClockSnapshot,
+    getServerClockSnapshot
+  );
   const [unlocked, setUnlocked] = useState(false);
 
   const [activeApp, setActiveApp] = useState<ParodyAppId | null>(null);
@@ -516,11 +567,7 @@ export default function Phone({
   const launchRafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setTime(new Date());
-    const timer = window.setInterval(() => setTime(new Date()), 1000);
-
     return () => {
-      window.clearInterval(timer);
       if (cameraTimerRef.current !== null) {
         window.clearTimeout(cameraTimerRef.current);
       }
@@ -533,10 +580,14 @@ export default function Phone({
     };
   }, []);
 
+  const time = minuteBucket !== null ? new Date(minuteBucket * 60000) : null;
   const hours = time ? time.getHours() : 0;
   const minutes = time ? time.getMinutes() : 0;
+
+  // Strictly 12-hour clock with two digits
   const hour = time ? (hours % 12 || 12).toString().padStart(2, "0") : "--";
   const minute = time ? minutes.toString().padStart(2, "0") : "--";
+
   const date = time
     ? time.toLocaleDateString(undefined, {
         weekday: "short",
@@ -555,6 +606,13 @@ export default function Phone({
     setShadeProgress(0);
   };
 
+  const cancelLaunchRaf = () => {
+    if (launchRafRef.current !== null) {
+      window.cancelAnimationFrame(launchRafRef.current);
+      launchRafRef.current = null;
+    }
+  };
+
   const launchAppFromElement = (
     appId: ParodyAppId,
     el: HTMLElement | null
@@ -563,10 +621,7 @@ export default function Phone({
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    if (launchRafRef.current !== null) {
-      window.cancelAnimationFrame(launchRafRef.current);
-      launchRafRef.current = null;
-    }
+    cancelLaunchRaf();
 
     if (el && screenRef.current) {
       const elRect = el.getBoundingClientRect();
@@ -594,10 +649,7 @@ export default function Phone({
   };
 
   const dismissAppToCircle = () => {
-    if (launchRafRef.current !== null) {
-      window.cancelAnimationFrame(launchRafRef.current);
-      launchRafRef.current = null;
-    }
+    cancelLaunchRaf();
     setAppExpanded(false);
     setActionStep(0);
     if (closeTimerRef.current !== null) {
@@ -610,6 +662,7 @@ export default function Phone({
   };
 
   const handleUnlock = () => {
+    cancelLaunchRaf();
     setUnlocked(true);
     setActiveApp(null);
     setAppExpanded(false);
@@ -617,6 +670,7 @@ export default function Phone({
   };
 
   const handleLock = () => {
+    cancelLaunchRaf();
     setUnlocked(false);
     setActiveApp(null);
     setAppExpanded(false);
@@ -652,12 +706,14 @@ export default function Phone({
 
     dragStartY.current = event.clientY;
     dragStartProgress.current = 0;
+
     setShadeDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handleScreenPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!shadeDragging || shadeOpen) return;
+
     const distance = event.clientY - dragStartY.current;
     setShadeProgress(
       distance <= 0 ? 0 : Math.min(1, distance / SHADE_DRAG_DISTANCE)
@@ -667,23 +723,28 @@ export default function Phone({
   const handleShadePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     dragStartY.current = event.clientY;
     dragStartProgress.current = shadeProgress;
+
     setShadeDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handleShadePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!shadeDragging) return;
+
     const distance = event.clientY - dragStartY.current;
     const nextProgress = Math.max(
       0,
       Math.min(1, dragStartProgress.current + distance / SHADE_DRAG_DISTANCE)
     );
+
     setShadeProgress(nextProgress);
   };
 
   const finishShadeDrag = () => {
     if (!shadeDragging) return;
+
     setShadeDragging(false);
+
     if (shadeProgress >= 0.35) {
       openShade();
     } else {
@@ -691,9 +752,7 @@ export default function Phone({
     }
   };
 
-  const stopPropagation = (
-    event: PointerEvent<HTMLButtonElement | HTMLInputElement | HTMLDivElement>
-  ) => {
+  const stopPropagation = (event: PointerEvent<HTMLElement>) => {
     event.stopPropagation();
   };
 
@@ -713,8 +772,41 @@ export default function Phone({
 
   const appThemeClass = activeApp ? styles[`theme_${activeApp}`] : "";
 
-  const quickSettingsItems = [
+  const handleQuickSetting = (
+    id: "internet" | "flashlight" | "modes" | "bluetooth" | "airplane" | "share"
+  ) => {
+    switch (id) {
+      case "internet":
+        if (airplaneMode) setAirplaneMode(false);
+        setWifi((current) => !current);
+        break;
+      case "flashlight":
+        setFlashlight((current) => !current);
+        break;
+      case "modes":
+        setDoNotDisturb((current) => !current);
+        break;
+      case "bluetooth":
+        setBluetooth((current) => !current);
+        break;
+      case "airplane":
+        setAirplaneMode((current) => !current);
+        break;
+      case "share":
+        triggerCamera();
+        break;
+    }
+  };
+
+  const quickSettingsItems: {
+    id: "internet" | "flashlight" | "modes" | "bluetooth" | "airplane" | "share";
+    title: string;
+    sub: string;
+    icon: string;
+    active: boolean;
+  }[] = [
     {
+      id: "internet",
       title: "Internet",
       sub: airplaneMode
         ? "Airplane on"
@@ -723,45 +815,41 @@ export default function Phone({
           : "Disconnected",
       icon: "⌁",
       active: wifi && !airplaneMode,
-      onClick: () => {
-        if (airplaneMode) setAirplaneMode(false);
-        setWifi((current) => !current);
-      },
     },
     {
+      id: "flashlight",
       title: "Flashlight",
       sub: flashlight ? "BG beam on" : "Off",
       icon: "☀",
       active: flashlight,
-      onClick: () => setFlashlight((current) => !current),
     },
     {
+      id: "modes",
       title: "Modes",
       sub: doNotDisturb ? "Quiet on" : "Normal",
       icon: "−",
       active: doNotDisturb,
-      onClick: () => setDoNotDisturb((current) => !current),
     },
     {
+      id: "bluetooth",
       title: "Bluetooth",
       sub: bluetooth ? "Pixel Buds" : "Off",
       icon: "ᛒ",
       active: bluetooth,
-      onClick: () => setBluetooth((current) => !current),
     },
     {
+      id: "airplane",
       title: "Airplane",
       sub: airplaneMode ? "On" : "Off",
       icon: "✈",
       active: airplaneMode,
-      onClick: () => setAirplaneMode((current) => !current),
     },
     {
+      id: "share",
       title: "Quick Share",
       sub: "Nearby",
       icon: "◉",
       active: false,
-      onClick: triggerCamera,
     },
   ];
 
@@ -776,6 +864,7 @@ export default function Phone({
         onPointerUp={finishShadeDrag}
         onPointerCancel={finishShadeDrag}
       >
+        {/* Blurred lockscreen wallpaper once unlocked */}
         <div
           className={`${styles.blurredWallpaperLayer} ${
             unlocked ? styles.blurredWallpaperActive : ""
@@ -811,6 +900,7 @@ export default function Phone({
                 <span className={styles.hour}>{hour}</span>
                 <span className={styles.minute}>{minute}</span>
               </div>
+
               <div className={styles.date}>{date}</div>
               <div className={styles.weather}>28° · Mostly clear</div>
             </div>
@@ -850,6 +940,7 @@ export default function Phone({
           </>
         ) : (
           <div className={styles.homeScreen} onPointerDown={stopPropagation}>
+            {/* Top M3 Widgets: Pixel Buds + Weather */}
             <div className={styles.widgetRow}>
               <button
                 type="button"
@@ -881,6 +972,7 @@ export default function Phone({
               </button>
             </div>
 
+            {/* M3 Search Pill */}
             <div className={styles.m3SearchPill}>
               <span className={styles.searchIcon}>🔍</span>
               <input
@@ -904,6 +996,7 @@ export default function Phone({
               )}
             </div>
 
+            {/* 4-Column M3 Expressive Circle Grid */}
             <div className={styles.m3AppGrid}>
               {visibleApps.map((app) => (
                 <button
@@ -952,6 +1045,7 @@ export default function Phone({
               </button>
             </div>
 
+            {/* Bottom M3 Dock */}
             <div className={styles.m3Dock}>
               <button
                 type="button"
@@ -989,6 +1083,7 @@ export default function Phone({
               </button>
             </div>
 
+            {/* CIRCULAR EXPANDING PARODY APP SURFACE WITH DISTINCT PER-APP UI */}
             {activeApp && currentApp && (
               <div
                 className={`${styles.circularAppOverlay} ${appThemeClass} ${
@@ -1084,6 +1179,7 @@ export default function Phone({
           <span className={styles.homeIndicator} />
         </button>
 
+        {/* ACTION CENTER — SLATE / PETROL + PARODY NOTIFICATIONS */}
         <div
           className={`${styles.notificationShade} ${
             shadeOpen ? styles.notificationShadeOpen : ""
@@ -1124,10 +1220,7 @@ export default function Phone({
             </button>
           </div>
 
-          <div
-            className={styles.brightnessRow}
-            onPointerDown={stopPropagation}
-          >
+          <div className={styles.brightnessRow} onPointerDown={stopPropagation}>
             <div
               className={styles.brightnessActiveFill}
               style={{ width: `${Math.max(24, brightness)}%` }}
@@ -1149,7 +1242,7 @@ export default function Phone({
           <div className={styles.quickSettings}>
             {quickSettingsItems.map((item) => (
               <button
-                key={item.title}
+                key={item.id}
                 type="button"
                 tabIndex={shadeVisible ? 0 : -1}
                 aria-pressed={item.active}
@@ -1161,7 +1254,7 @@ export default function Phone({
                 onPointerDown={stopPropagation}
                 onClick={(event) => {
                   event.stopPropagation();
-                  item.onClick();
+                  handleQuickSetting(item.id);
                 }}
               >
                 <span className={styles.quickSettingIcon}>{item.icon}</span>

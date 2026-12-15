@@ -4,206 +4,92 @@ import { useEffect, useRef, useState } from "react";
 
 import styles from "./card.module.css";
 
-
 const lines = [
-
   "PS C:\\Users\\namanUwU> npm run dev",
-
   "> portfolio@1.0 dev",
-
   "> next dev",
-
   "✓ server started",
-
   "✓ compiled successfully",
-
   "",
-
   "PS C:\\Users\\namanUwU> git status",
-
   "On branch main",
-
   "nothing to commit",
-
   "",
-
   "PS C:\\Users\\namanUwU> kewl shi I made",
-
   "all of it barely works but they still be kewl",
-
 ];
 
-
-
-export default function TerminalHUD(){
-
-
-  const [display,setDisplay] = useState("");
-
+export default function TerminalHUD() {
+  const [display, setDisplay] = useState("");
   const terminalRef = useRef<HTMLPreElement>(null);
 
-
-
-  useEffect(()=>{
-
-
+  useEffect(() => {
     let cancelled = false;
+    let timeoutId: number | null = null;
 
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        timeoutId = window.setTimeout(() => {
+          timeoutId = null;
+          resolve();
+        }, ms);
+      });
 
-
-    async function runTerminal(){
-
-
-      while(!cancelled){
-
-
+    async function runTerminal() {
+      while (!cancelled) {
+        let output = "";
         setDisplay("");
 
+        for (const line of lines) {
+          if (cancelled) return;
 
+          for (const char of line) {
+            if (cancelled) return;
 
-        for(const line of lines){
-
-
-          if(cancelled) return;
-
-
-
-          let current = "";
-
-
-
-          for(const char of line){
-
-
-            if(cancelled) return;
-
-
-
-            current += char;
-
-
-
-            setDisplay(prev => {
-
-              const parts = prev.split("\n");
-
-              parts[parts.length - 1] = current;
-
-              return parts.join("\n");
-
-            });
-
-
-
-            await new Promise(resolve =>
-
-              setTimeout(resolve,25)
-
-            );
-
-
+            output += char;
+            setDisplay(output);
+            await wait(25);
           }
 
-
-
-          setDisplay(prev => prev + "\n");
-
-
-
-          await new Promise(resolve =>
-
-            setTimeout(resolve,180)
-
-          );
-
-
+          if (cancelled) return;
+          output += "\n";
+          setDisplay(output);
+          await wait(180);
         }
 
-
-        await new Promise(resolve =>
-
-          setTimeout(resolve,1200)
-
-        );
-
-
+        await wait(1200);
       }
-
-
     }
-
-
 
     runTerminal();
 
-
-
-    return ()=>{
-
-      cancelled=true;
-
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
     };
+  }, []);
 
-
-  },[]);
-
-
-
-  useEffect(()=>{
-
-
-    if(terminalRef.current){
-
-      terminalRef.current.scrollTop =
-        terminalRef.current.scrollHeight;
-
+  useEffect(() => {
+    if (terminalRef.current) {
+      terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
-
-
-  },[display]);
-
-
+  }, [display]);
 
   return (
-
     <div className={styles.terminal}>
-
-
-<div className={styles.windowBar}>
-
-  <span className={styles.windowTitle}>
-    &gt;_ other projectss.exe
-  </span>
-
-
-  <span className={styles.online}>
-    ● ONLINE
-  </span>
-
-</div>
-
-
-
-      <div className={styles.terminalBody}>
-
-
-        <pre ref={terminalRef}>
-
-          {display}
-
-          <span className={styles.cursor}>
-            █
-          </span>
-
-
-        </pre>
-
-
+      <div className={styles.windowBar}>
+        <span className={styles.windowTitle}>&gt;_ other projectss.exe</span>
+        <span className={styles.online}>● ONLINE</span>
       </div>
 
-
+      <div className={styles.terminalBody}>
+        <pre ref={terminalRef}>
+          {display}
+          <span className={styles.cursor}>█</span>
+        </pre>
+      </div>
     </div>
-
   );
-
 }
