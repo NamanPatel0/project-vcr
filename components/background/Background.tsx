@@ -1,19 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import Phone from "./Phone";
-
-export default function Background() {
-  const [flashlightOn, setFlashlightOn] = useState(false);
-
+export default function Background({
+  flashlightOn,
+}: {
+  flashlightOn: boolean;
+}) {
   return (
     <div
-      className="absolute inset-0 overflow-hidden"
-      style={{ background: "#f8f8f6" }}
+      aria-hidden="true"
+      style={{
+        position: "fixed",
+        inset: 0,
+        pointerEvents: "none",
+        background: "#f8f8f6",
+        zIndex: 0,
+      }}
     >
       {/* Background spotlight beam projected from the phone's torch */}
       <div
-        aria-hidden="true"
         style={{
           position: "fixed",
           inset: "-15%",
@@ -29,7 +33,6 @@ export default function Background() {
 
       {/* Cool slate ambient glow across the stage when torch is active */}
       <div
-        aria-hidden="true"
         style={{
           position: "fixed",
           inset: 0,
@@ -40,11 +43,6 @@ export default function Background() {
           background:
             "radial-gradient(circle at 76% 55%, rgba(120, 155, 178, 0.34), transparent 65%)",
         }}
-      />
-
-      <Phone
-        flashlight={flashlightOn}
-        onFlashlightChange={setFlashlightOn}
       />
     </div>
   );

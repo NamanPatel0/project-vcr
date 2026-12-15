@@ -15,6 +15,7 @@ body {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   background: #faf7f2;
 }
 
@@ -23,9 +24,71 @@ button {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  body,
-  button,
-  a {
+  html.custom-cursor-active,
+  html.custom-cursor-active body,
+  html.custom-cursor-active button,
+  html.custom-cursor-active a {
     cursor: none;
+  }
+}
+
+.homeViewport {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.desktopStage {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cardsStack,
+.phoneSlot {
+  display: contents;
+}
+
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .homeViewport {
+    position: relative;
+    width: 100%;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
+    display: block;
+  }
+
+  .desktopStage {
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .cardsStack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    min-height: calc(100dvh - 12px);
+    padding: max(24px, env(safe-area-inset-top)) 18px 36px;
+    position: relative;
+    z-index: 20;
+  }
+
+  .phoneSlot {
+    position: relative;
+    width: 100%;
+    height: calc(660px * var(--ms, 0.85) + 72px);
+    margin-top: 28px;
+    padding-bottom: env(safe-area-inset-bottom);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 15;
   }
 }

@@ -16,15 +16,37 @@ export default function Cursor() {
   const currentSize = useRef(REST_SIZE);
   const initialized = useRef(false);
   const frameRef = useRef<number | null>(null);
+  const lastTouchTimeRef = useRef(0);
+  const isVisibleRef = useRef(false);
 
   useEffect(() => {
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      return;
-    }
+    const finePointerQuery = window.matchMedia(
+      "(hover: hover) and (pointer: fine)"
+    );
 
     const applyTransform = (x: number, y: number, size: number) => {
       if (!cursorRef.current) return;
       cursorRef.current.style.transform = `translate3d(${x - HOVER_SIZE / 2}px, ${y - HOVER_SIZE / 2}px, 0) scale(${size / HOVER_SIZE})`;
+    };
+
+    const stopLoop = () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+    };
+
+    const setDotVisibility = (visible: boolean) => {
+      if (!cursorRef.current) return;
+      cursorRef.current.style.opacity = visible ? "1" : "0";
+      cursorRef.current.style.visibility = visible ? "visible" : "hidden";
+      isVisibleRef.current = visible;
+    };
+
+    const hideCursor = () => {
+      setDotVisibility(false);
+      document.documentElement.classList.remove("custom-cursor-active");
+      stopLoop();
     };
 
     const animate = () => {
@@ -36,7 +58,11 @@ export default function Cursor() {
         position.current.x = mouse.current.x;
         position.current.y = mouse.current.y;
         currentSize.current = targetSize.current;
-        applyTransform(position.current.x, position.current.y, currentSize.current);
+        applyTransform(
+          position.current.x,
+          position.current.y,
+          currentSize.current
+        );
         frameRef.current = null;
         return;
       }
@@ -45,25 +71,63 @@ export default function Cursor() {
       position.current.y += dy * 0.14;
       currentSize.current += ds * 0.18;
 
-      applyTransform(position.current.x, position.current.y, currentSize.current);
+      applyTransform(
+        position.current.x,
+        position.current.y,
+        currentSize.current
+      );
       frameRef.current = requestAnimationFrame(animate);
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handleTouch = () => {
+      lastTouchTimeRef.current = performance.now();
+      initialized.current = false;
+      hideCursor();
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || e.pointerType === "pen") {
+        lastTouchTimeRef.current = performance.now();
+        initialized.current = false;
+        hideCursor();
+      }
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || e.pointerType === "pen") {
+        lastTouchTimeRef.current = performance.now();
+        initialized.current = false;
+        hideCursor();
+        return;
+      }
+
+      if (e.pointerType !== "mouse") return;
+      if (!finePointerQuery.matches) return;
+      if (performance.now() - lastTouchTimeRef.current <= 600) return;
+
       mouse.current.x = e.clientX;
       mouse.current.y = e.clientY;
 
-      if (!initialized.current) {
+      const target = e.target instanceof Element ? e.target : null;
+      const hiddenTarget = target?.closest("[data-cursor='hidden']");
+
+      if (hiddenTarget) {
+        if (isVisibleRef.current) {
+          setDotVisibility(false);
+        }
+        return;
+      }
+
+      document.documentElement.classList.add("custom-cursor-active");
+
+      if (!initialized.current || !isVisibleRef.current) {
         position.current.x = e.clientX;
         position.current.y = e.clientY;
         initialized.current = true;
-        if (cursorRef.current) {
-          cursorRef.current.style.opacity = "1";
-        }
         applyTransform(e.clientX, e.clientY, currentSize.current);
+        setDotVisibility(true);
       }
 
-      const target = e.target instanceof Element ? e.target : null;
       const clickable = target?.closest(INTERACTIVE_SELECTOR);
       targetSize.current = clickable ? HOVER_SIZE : REST_SIZE;
 
@@ -72,13 +136,26 @@ export default function Cursor() {
       }
     };
 
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        hideCursor();
+      }
+    };
+
+    window.addEventListener("touchstart", handleTouch, { passive: true });
+    window.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", hideCursor);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current);
-      }
-      window.removeEventListener("mousemove", handleMouseMove);
+      stopLoop();
+      document.documentElement.classList.remove("custom-cursor-active");
+      window.removeEventListener("touchstart", handleTouch);
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("pointermove", handlePointerMove);
+      document.documentElement.removeEventListener("pointerleave", hideCursor);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

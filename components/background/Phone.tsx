@@ -12,7 +12,6 @@ import {
 import styles from "./phone.module.css";
 
 const HOLD_TO_UNLOCK_MS = 620;
-const SHADE_DRAG_DISTANCE = 260;
 
 const FINGERPRINT_PATHS = [
   "M12 3a9 9 0 0 0-9 9c0 1.4.2 2.8.5 4",
@@ -562,6 +561,7 @@ export default function Phone({
   const screenRef = useRef<HTMLDivElement | null>(null);
   const dragStartY = useRef(0);
   const dragStartProgress = useRef(0);
+  const shadeDragDistanceRef = useRef(260);
   const cameraTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const launchRafRef = useRef<number | null>(null);
@@ -702,8 +702,9 @@ export default function Phone({
     if (shadeOpen) return;
 
     const rect = event.currentTarget.getBoundingClientRect();
-    if (event.clientY - rect.top > 100) return;
+    if (event.clientY - rect.top > rect.height * 0.18) return;
 
+    shadeDragDistanceRef.current = Math.max(120, rect.height * 0.4);
     dragStartY.current = event.clientY;
     dragStartProgress.current = 0;
 
@@ -716,11 +717,16 @@ export default function Phone({
 
     const distance = event.clientY - dragStartY.current;
     setShadeProgress(
-      distance <= 0 ? 0 : Math.min(1, distance / SHADE_DRAG_DISTANCE)
+      distance <= 0
+        ? 0
+        : Math.min(1, distance / shadeDragDistanceRef.current)
     );
   };
 
   const handleShadePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const screenHeight =
+      screenRef.current?.getBoundingClientRect().height ?? 640;
+    shadeDragDistanceRef.current = Math.max(120, screenHeight * 0.4);
     dragStartY.current = event.clientY;
     dragStartProgress.current = shadeProgress;
 
@@ -734,7 +740,10 @@ export default function Phone({
     const distance = event.clientY - dragStartY.current;
     const nextProgress = Math.max(
       0,
-      Math.min(1, dragStartProgress.current + distance / SHADE_DRAG_DISTANCE)
+      Math.min(
+        1,
+        dragStartProgress.current + distance / shadeDragDistanceRef.current
+      )
     );
 
     setShadeProgress(nextProgress);

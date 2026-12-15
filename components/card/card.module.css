@@ -2,7 +2,7 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  border-radius: 36px;
+  border-radius: calc(36px * var(--s, 1));
   overflow: hidden;
   user-select: none;
   border: none;
@@ -64,12 +64,12 @@
   flex-direction: column;
   justify-content: flex-start;
   height: 100%;
-  padding: 38px;
+  padding: calc(38px * var(--s, 1));
 }
 
 .card h1 {
   margin: 0;
-  font-size: 2.75rem;
+  font-size: calc(2.75rem * var(--s, 1));
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.05em;
@@ -81,7 +81,7 @@
 .sticker {
   padding: 0;
   background: #faf7f2;
-  border-radius: 36px;
+  border-radius: calc(36px * var(--s, 1));
 }
 
 /* ---------- sticker header ---------- */
@@ -89,38 +89,39 @@
 .redMorph {
   position: relative;
   z-index: 5;
-  height: 112px;
+  height: calc(112px * var(--s, 1));
   width: 100%;
   flex-shrink: 0;
   background: #ef4f43;
   color: white;
-  padding: 22px 28px 0;
-  border-radius: 36px 36px 0 0;
+  padding: calc(22px * var(--s, 1)) calc(28px * var(--s, 1)) 0;
+  border-radius: calc(36px * var(--s, 1)) calc(36px * var(--s, 1)) 0 0;
   overflow: hidden;
 }
 
 .redMorph h2 {
   margin: 0;
-  font-size: 2.4rem;
+  font-size: calc(2.4rem * var(--s, 1));
   font-weight: 800;
   line-height: 1;
 }
 
 .redMorph p {
-  margin: 6px 0 0;
-  font-size: 1.25rem;
+  margin: calc(6px * var(--s, 1)) 0 0;
+  font-size: calc(1.25rem * var(--s, 1));
   font-weight: 500;
 }
 
 /* ---------- sticker body ---------- */
 
 .stickerBody {
-  padding: 20px 28px 70px;
+  padding: calc(20px * var(--s, 1)) calc(28px * var(--s, 1))
+    calc(70px * var(--s, 1));
 }
 
 .stickerBody h1 {
   margin: 0;
-  font-size: 3rem;
+  font-size: calc(3rem * var(--s, 1));
   font-weight: 700;
   letter-spacing: -0.055em;
 }
@@ -131,8 +132,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 12px;
-  height: 20px;
+  bottom: calc(12px * var(--s, 1));
+  height: calc(20px * var(--s, 1));
   overflow: hidden;
   z-index: 50;
 }
@@ -145,7 +146,7 @@
 
 .track span {
   padding-right: 1.1rem;
-  font-size: 0.95rem;
+  font-size: calc(0.95rem * var(--s, 1));
   color: rgba(35, 35, 35, 0.58);
 }
 
@@ -157,13 +158,13 @@
 
 .cameraTop {
   position: absolute;
-  top: 28px;
-  left: 32px;
-  right: 32px;
+  top: calc(28px * var(--s, 1));
+  left: calc(32px * var(--s, 1));
+  right: calc(32px * var(--s, 1));
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--s, 1));
   font-weight: 600;
   letter-spacing: 0.12em;
   color: rgba(255, 255, 255, 0.45);
@@ -176,13 +177,13 @@
 
 .cameraBottom {
   position: absolute;
-  bottom: 28px;
-  left: 32px;
-  right: 32px;
+  bottom: calc(28px * var(--s, 1));
+  left: calc(32px * var(--s, 1));
+  right: calc(32px * var(--s, 1));
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--s, 1));
   letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.55);
 }
@@ -192,7 +193,7 @@
   left: 0;
   right: 0;
   top: 60%;
-  height: 22px;
+  height: calc(22px * var(--s, 1));
   overflow: hidden;
 }
 
@@ -204,12 +205,12 @@
 
 .battery {
   position: absolute;
-  bottom: 58px;
-  left: 32px;
+  bottom: calc(58px * var(--s, 1));
+  left: calc(32px * var(--s, 1));
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.7rem;
+  gap: calc(8px * var(--s, 1));
+  font-size: calc(0.7rem * var(--s, 1));
   font-weight: 600;
   color: rgba(255, 255, 255, 0.55);
 }
@@ -261,14 +262,14 @@
 /* windows title */
 
 .windowBar {
-  height: 42px;
+  height: calc(42px * var(--s, 1));
   flex-shrink: 0;
   background: #29479b;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
-  font-size: 1rem;
+  padding: 0 calc(18px * var(--s, 1));
+  font-size: calc(1rem * var(--s, 1));
   font-weight: 700;
 }
 
@@ -277,7 +278,7 @@
 }
 
 .online {
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--s, 1));
   letter-spacing: 0.08em;
   color: #6dff8a;
   font-weight: 700;
@@ -287,7 +288,7 @@
 
 .terminalBody {
   flex: 1;
-  padding: 0 22px 18px;
+  padding: 0 calc(22px * var(--s, 1)) calc(18px * var(--s, 1));
   overflow: hidden;
   display: flex;
   align-items: flex-start;
@@ -300,7 +301,7 @@
   max-height: 100%;
   overflow: hidden;
   white-space: pre-wrap;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--s, 1));
   line-height: 1.55;
 }
 
@@ -340,7 +341,7 @@
   width: 100%;
   height: 100%;
   background: #ffe36b;
-  border-radius: 36px;
+  border-radius: calc(36px * var(--s, 1));
   overflow: hidden;
   box-shadow: inset 0 -2px 8px rgba(0, 0, 0, 0.05);
 }
@@ -365,7 +366,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 34px;
+  left: calc(34px * var(--s, 1));
   width: 2px;
   background: rgba(255, 92, 92, 0.45);
 }
@@ -374,10 +375,10 @@
 
 .pin {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 22px;
-  height: 22px;
+  top: calc(16px * var(--s, 1));
+  right: calc(16px * var(--s, 1));
+  width: calc(22px * var(--s, 1));
+  height: calc(22px * var(--s, 1));
   border-radius: 50%;
   background: #bdbdbd;
   box-shadow:
@@ -394,8 +395,8 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 8px;
-  height: 8px;
+  width: calc(8px * var(--s, 1));
+  height: calc(8px * var(--s, 1));
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: rgba(0, 0, 0, 0.15);
@@ -403,13 +404,22 @@
 
 .noteTitle {
   position: absolute;
-  left: 56px;
-  top: 48px;
+  left: calc(56px * var(--s, 1));
+  top: calc(48px * var(--s, 1));
   margin: 0;
   font-family: var(--font-caveat), cursive;
-  font-size: 2.2rem;
+  font-size: calc(2.2rem * var(--s, 1));
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
   color: #494949;
+}
+
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .card {
+    position: relative;
+    left: auto;
+    top: auto;
+    flex-shrink: 0;
+  }
 }
