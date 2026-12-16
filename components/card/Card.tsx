@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { useRedTransition } from "@/components/RedTransition";
 
@@ -33,7 +33,7 @@ interface CardProps {
   variant?: "default" | "sticker";
 }
 
-export default function Card({
+function Card({
   id,
 
   title,
@@ -224,3 +224,5 @@ export default function Card({
     </div>
   );
 }
+
+export default memo(Card);

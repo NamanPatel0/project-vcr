@@ -8,6 +8,12 @@ const HOVER_SIZE = 34;
 const INTERACTIVE_SELECTOR =
   "[data-card], button, a, [role='button'], input, textarea";
 
+interface PendingMove {
+  x: number;
+  y: number;
+  target: Element | null;
+}
+
 export default function Cursor() {
   const cursorRef = useRef<HTMLDivElement>(null);
   const mouse = useRef({ x: 0, y: 0 });
@@ -18,6 +24,8 @@ export default function Cursor() {
   const frameRef = useRef<number | null>(null);
   const lastTouchTimeRef = useRef(0);
   const isVisibleRef = useRef(false);
+  const customCursorActiveRef = useRef(false);
+  const pendingMoveRef = useRef<PendingMove | null>(null);
 
   useEffect(() => {
     const finePointerQuery = window.matchMedia(
@@ -46,22 +54,56 @@ export default function Cursor() {
     };
 
     const setCustomCursorActive = (active: boolean) => {
+      if (customCursorActiveRef.current === active) return;
+      customCursorActiveRef.current = active;
+
       const root = document.documentElement;
-      const hasClass = root.classList.contains("custom-cursor-active");
-      if (active && !hasClass) {
+      if (active) {
         root.classList.add("custom-cursor-active");
-      } else if (!active && hasClass) {
+      } else {
         root.classList.remove("custom-cursor-active");
       }
     };
 
     const hideCursor = () => {
+      pendingMoveRef.current = null;
       setDotVisibility(false);
       setCustomCursorActive(false);
       stopLoop();
     };
 
     const animate = () => {
+      const pending = pendingMoveRef.current;
+
+      // Coalesce pointer events: resolve the latest target at most once per
+      // animation frame instead of doing DOM reads on every pointermove.
+      if (pending) {
+        pendingMoveRef.current = null;
+        mouse.current.x = pending.x;
+        mouse.current.y = pending.y;
+
+        const hiddenTarget = pending.target?.closest("[data-cursor='hidden']");
+
+        if (hiddenTarget) {
+          setDotVisibility(false);
+          frameRef.current = null;
+          return;
+        }
+
+        setCustomCursorActive(true);
+
+        if (!initialized.current || !isVisibleRef.current) {
+          position.current.x = pending.x;
+          position.current.y = pending.y;
+          initialized.current = true;
+          applyTransform(pending.x, pending.y, currentSize.current);
+          setDotVisibility(true);
+        }
+
+        const clickable = pending.target?.closest(INTERACTIVE_SELECTOR);
+        targetSize.current = clickable ? HOVER_SIZE : REST_SIZE;
+      }
+
       const dx = mouse.current.x - position.current.x;
       const dy = mouse.current.y - position.current.y;
       const ds = targetSize.current - currentSize.current;
@@ -117,29 +159,11 @@ export default function Cursor() {
       if (!finePointerQuery.matches) return;
       if (performance.now() - lastTouchTimeRef.current <= 600) return;
 
-      mouse.current.x = e.clientX;
-      mouse.current.y = e.clientY;
-
-      const target = e.target instanceof Element ? e.target : null;
-      const hiddenTarget = target?.closest("[data-cursor='hidden']");
-
-      if (hiddenTarget) {
-        setDotVisibility(false);
-        return;
-      }
-
-      setCustomCursorActive(true);
-
-      if (!initialized.current || !isVisibleRef.current) {
-        position.current.x = e.clientX;
-        position.current.y = e.clientY;
-        initialized.current = true;
-        applyTransform(e.clientX, e.clientY, currentSize.current);
-        setDotVisibility(true);
-      }
-
-      const clickable = target?.closest(INTERACTIVE_SELECTOR);
-      targetSize.current = clickable ? HOVER_SIZE : REST_SIZE;
+      pendingMoveRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        target: e.target instanceof Element ? e.target : null,
+      };
 
       if (frameRef.current === null) {
         frameRef.current = requestAnimationFrame(animate);
@@ -151,6 +175,11 @@ export default function Cursor() {
         hideCursor();
       }
     };
+
+    // Keep the ref in sync if the class survived a fast refresh.
+    customCursorActiveRef.current = document.documentElement.classList.contains(
+      "custom-cursor-active"
+    );
 
     window.addEventListener("touchstart", handleTouch, { passive: true });
     window.addEventListener("pointerdown", handlePointerDown, { passive: true });

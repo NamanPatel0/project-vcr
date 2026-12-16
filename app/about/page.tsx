@@ -1,20 +1,11 @@
-"use client";
+import BackButton from "@/components/about/BackButton";
 
-import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
 
 export default function AboutPage() {
-  const router = useRouter();
-
   return (
     <main className={styles.page}>
-      <button
-        type="button"
-        className={styles.back}
-        onClick={() => router.push("/")}
-      >
-        Back
-      </button>
+      <BackButton className={styles.back} />
 
       <section className={styles.content}>
         <div className={styles.eyebrow}>

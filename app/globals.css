@@ -116,6 +116,8 @@ button {
   .desktopStage {
     --ms: clamp(0.72, calc((100vw - 48px) / 380px), 0.95);
     --mobile-gutter: clamp(18px, 5vw, 26px);
+    --mobile-stack-gap: 22px;
+    --mobile-phone-bottom-space: 36px;
     width: 100%;
     height: auto;
   }
@@ -126,19 +128,27 @@ button {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 22px;
+    gap: var(--mobile-stack-gap);
     width: 100%;
-    min-height: calc(100dvh - 12px);
-    padding: max(28px, env(safe-area-inset-top)) var(--mobile-gutter) 40px;
+    min-height: 0;
+    padding: max(28px, env(safe-area-inset-top)) var(--mobile-gutter) 0;
     z-index: 20;
   }
 
   .phoneSlot {
     position: relative;
     width: 100%;
-    height: calc(660px * var(--ms, 0.85) + 72px);
-    margin-top: 32px;
-    padding-bottom: env(safe-area-inset-bottom);
+    /* The slot's content box is exactly the phone's scaled height, so the
+       flex centering does not add an invisible top gap. The bottom padding
+       keeps the phone's drop shadow clear of the page edge. */
+    height: calc(
+      660px * var(--ms, 0.85) + var(--mobile-phone-bottom-space) +
+        env(safe-area-inset-bottom)
+    );
+    margin-top: var(--mobile-stack-gap);
+    padding-bottom: calc(
+      var(--mobile-phone-bottom-space) + env(safe-area-inset-bottom)
+    );
     display: flex;
     align-items: center;
     justify-content: center;

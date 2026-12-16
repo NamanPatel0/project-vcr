@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import styles from "./card.module.css";
 
 interface MarqueeProps {
@@ -8,7 +8,7 @@ interface MarqueeProps {
   hovered: boolean;
 }
 
-export default function Marquee({ text, hovered }: MarqueeProps) {
+function Marquee({ text, hovered }: MarqueeProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const sequenceRef = useRef<HTMLDivElement>(null);
 
@@ -19,7 +19,7 @@ export default function Marquee({ text, hovered }: MarqueeProps) {
   const targetSpeed = useRef(40);
 
   const loopWidth = useRef(0);
-  const inView = useRef(true);
+  const inView = useRef(false);
   const pageVisible = useRef(true);
 
   useEffect(() => {
@@ -39,8 +39,10 @@ export default function Marquee({ text, hovered }: MarqueeProps) {
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(measure);
       resizeObserver.observe(sequence);
+    } else {
+      // ResizeObserver already sees viewport-driven size changes.
+      window.addEventListener("resize", measure);
     }
-    window.addEventListener("resize", measure);
 
     void document.fonts?.ready.then(() => {
       if (!cancelled) measure();
@@ -124,6 +126,8 @@ export default function Marquee({ text, hovered }: MarqueeProps) {
         { rootMargin: "80px 0px" }
       );
       intersectionObserver.observe(track);
+    } else {
+      inView.current = true;
     }
 
     const handleVisibilityChange = () => {
@@ -176,3 +180,5 @@ export default function Marquee({ text, hovered }: MarqueeProps) {
     </div>
   );
 }
+
+export default memo(Marquee);

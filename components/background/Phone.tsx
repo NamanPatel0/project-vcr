@@ -1,7 +1,10 @@
 "use client";
 
 import {
+  memo,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -52,6 +55,14 @@ interface GridAppItem {
   id: ParodyAppId;
   label: string;
   petrol?: boolean;
+}
+
+interface QuickSettingItem {
+  id: "internet" | "flashlight" | "modes" | "bluetooth" | "airplane" | "share";
+  title: string;
+  sub: string;
+  icon: string;
+  active: boolean;
 }
 
 interface PhoneProps {
@@ -228,7 +239,7 @@ function subscribeToClock(onStoreChange: () => void) {
   };
 }
 
-function ParodyLogo({ id }: { id: ParodyAppId }) {
+const ParodyLogo = memo(function ParodyLogo({ id }: { id: ParodyAppId }) {
   switch (id) {
     case "ubr":
       return (
@@ -342,9 +353,13 @@ function ParodyLogo({ id }: { id: ParodyAppId }) {
         </svg>
       );
   }
-}
+});
 
-function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
+const FingerprintScanner = memo(function FingerprintScanner({
+  onUnlock,
+}: {
+  onUnlock: () => void;
+}) {
   const [holding, setHolding] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -518,7 +533,7 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
       )}
     </>
   );
-}
+});
 
 export default function Phone({
   flashlight: controlledFlashlight,
@@ -577,6 +592,8 @@ export default function Phone({
   const cameraTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const launchRafRef = useRef<number | null>(null);
+  const shadeProgressRafRef = useRef<number | null>(null);
+  const pendingShadeProgressRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -589,48 +606,82 @@ export default function Phone({
       if (launchRafRef.current !== null) {
         window.cancelAnimationFrame(launchRafRef.current);
       }
+      if (shadeProgressRafRef.current !== null) {
+        window.cancelAnimationFrame(shadeProgressRafRef.current);
+      }
     };
   }, []);
 
-  const time = minuteBucket !== null ? new Date(minuteBucket * 60000) : null;
-  const hours = time ? time.getHours() : 0;
-  const minutes = time ? time.getMinutes() : 0;
+  const { hour, minute, date } = useMemo(() => {
+    if (minuteBucket === null) {
+      return { hour: "--", minute: "--", date: "" };
+    }
 
-  // Strictly 12-hour clock with two digits
-  const hour = time ? (hours % 12 || 12).toString().padStart(2, "0") : "--";
-  const minute = time ? minutes.toString().padStart(2, "0") : "--";
+    const time = new Date(minuteBucket * 60000);
+    const hours = time.getHours();
+    const minutes = time.getMinutes();
 
-  const date = time
-    ? time.toLocaleDateString(undefined, {
+    // Strictly 12-hour clock with two digits.
+    return {
+      hour: (hours % 12 || 12).toString().padStart(2, "0"),
+      minute: minutes.toString().padStart(2, "0"),
+      date: time.toLocaleDateString(undefined, {
         weekday: "short",
         month: "short",
         day: "numeric",
-      })
-    : "";
+      }),
+    };
+  }, [minuteBucket]);
+
+  const cancelShadeProgressRaf = () => {
+    if (shadeProgressRafRef.current !== null) {
+      window.cancelAnimationFrame(shadeProgressRafRef.current);
+      shadeProgressRafRef.current = null;
+    }
+  };
+
+  /**
+   * Drag moves can fire several times per frame. Keep only the latest value
+   * and commit it on the next animation frame so a drag does not re-render
+   * the whole phone more than once per frame.
+   */
+  const setShadeProgressThrottled = (next: number) => {
+    pendingShadeProgressRef.current = next;
+    if (shadeProgressRafRef.current !== null) return;
+
+    shadeProgressRafRef.current = window.requestAnimationFrame(() => {
+      shadeProgressRafRef.current = null;
+      setShadeProgress(pendingShadeProgressRef.current);
+    });
+  };
 
   const openShade = () => {
+    cancelShadeProgressRaf();
+    pendingShadeProgressRef.current = 1;
     setShadeOpen(true);
     setShadeProgress(1);
   };
 
   const closeShade = () => {
+    cancelShadeProgressRaf();
+    pendingShadeProgressRef.current = 0;
     setShadeOpen(false);
     setShadeProgress(0);
   };
 
-  const cancelLaunchRaf = () => {
+  const cancelLaunchRaf = useCallback(() => {
     if (launchRafRef.current !== null) {
       window.cancelAnimationFrame(launchRafRef.current);
       launchRafRef.current = null;
     }
-  };
+  }, []);
 
-  const clearCloseTimer = () => {
+  const clearCloseTimer = useCallback(() => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-  };
+  }, []);
 
   const launchAppFromElement = (
     appId: ParodyAppId,
@@ -675,14 +726,14 @@ export default function Phone({
     }, 340);
   };
 
-  const handleUnlock = () => {
+  const handleUnlock = useCallback(() => {
     cancelLaunchRaf();
     clearCloseTimer();
     setUnlocked(true);
     setActiveApp(null);
     setAppExpanded(false);
     setActionStep(0);
-  };
+  }, [cancelLaunchRaf, clearCloseTimer]);
 
   const handleLock = () => {
     cancelLaunchRaf();
@@ -733,7 +784,7 @@ export default function Phone({
     if (!shadeDragging || shadeOpen) return;
 
     const distance = event.clientY - dragStartY.current;
-    setShadeProgress(
+    setShadeProgressThrottled(
       distance <= 0
         ? 0
         : Math.min(1, distance / shadeDragDistanceRef.current)
@@ -745,7 +796,10 @@ export default function Phone({
       screenRef.current?.getBoundingClientRect().height ?? 640;
     shadeDragDistanceRef.current = Math.max(120, screenHeight * 0.4);
     dragStartY.current = event.clientY;
-    dragStartProgress.current = shadeProgress;
+    dragStartProgress.current =
+      shadeProgressRafRef.current !== null
+        ? pendingShadeProgressRef.current
+        : shadeProgress;
 
     setShadeDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -763,7 +817,7 @@ export default function Phone({
       )
     );
 
-    setShadeProgress(nextProgress);
+    setShadeProgressThrottled(nextProgress);
   };
 
   const finishShadeDrag = () => {
@@ -771,7 +825,14 @@ export default function Phone({
 
     setShadeDragging(false);
 
-    if (shadeProgress >= 0.35) {
+    const latestProgress =
+      shadeProgressRafRef.current !== null
+        ? pendingShadeProgressRef.current
+        : shadeProgress;
+
+    cancelShadeProgressRaf();
+
+    if (latestProgress >= 0.35) {
       openShade();
     } else {
       closeShade();
@@ -824,13 +885,7 @@ export default function Phone({
     }
   };
 
-  const quickSettingsItems: {
-    id: "internet" | "flashlight" | "modes" | "bluetooth" | "airplane" | "share";
-    title: string;
-    sub: string;
-    icon: string;
-    active: boolean;
-  }[] = [
+  const quickSettingsItems = useMemo<QuickSettingItem[]>(() => [
     {
       id: "internet",
       title: "Internet",
@@ -877,7 +932,7 @@ export default function Phone({
       icon: "◉",
       active: false,
     },
-  ];
+  ], [airplaneMode, bluetooth, doNotDisturb, flashlight, wifi]);
 
   return (
     <div className={styles.phone}>

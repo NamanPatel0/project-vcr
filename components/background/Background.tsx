@@ -1,10 +1,8 @@
 "use client";
 
-export default function Background({
-  flashlightOn,
-}: {
-  flashlightOn: boolean;
-}) {
+import { memo } from "react";
+
+function Background({ flashlightOn }: { flashlightOn: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -47,3 +45,5 @@ export default function Background({
     </div>
   );
 }
+
+export default memo(Background);

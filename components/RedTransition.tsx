@@ -35,8 +35,11 @@ interface Snapshot {
   targetTop: number;
 }
 
+type TransitionPhase = "idle" | "holding" | "reversing" | "committed" | "exiting";
+
 interface TransitionContextValue {
   startRedHold: (sourceEl: HTMLElement | null, href: string) => void;
+  startRedExit: (sourceEl: HTMLElement | null, href: string) => void;
 }
 
 const TransitionContext = createContext<TransitionContextValue | null>(null);
@@ -50,17 +53,76 @@ export function useRedTransition() {
 }
 
 const HOLD_DURATION = 0.68;
+const EXIT_NAVIGATION_FALLBACK_MS = 420;
+
+function measureSnapshot(
+  sourceEl: HTMLElement,
+  options: { minWidth?: number; minHeight?: number } = {}
+): Snapshot {
+  let scale = 1;
+  let rotation = 0;
+
+  // Rotation and hover scale live on the card root; the inner card body
+  // only carries the idle floating translation.
+  const cardRoot = sourceEl.closest("[data-card]");
+  const transformParent =
+    cardRoot instanceof HTMLElement ? cardRoot : sourceEl.parentElement;
+  if (transformParent) {
+    const transform = window.getComputedStyle(transformParent).transform;
+    if (transform && transform !== "none") {
+      const matrix = new DOMMatrix(transform);
+      scale = Math.hypot(matrix.a, matrix.b) || 1;
+      rotation = Math.atan2(matrix.b, matrix.a) * (180 / Math.PI);
+    }
+  }
+
+  const box = sourceEl.getBoundingClientRect();
+  const width = Math.max(sourceEl.offsetWidth, options.minWidth ?? 0);
+  const height = Math.max(sourceEl.offsetHeight, options.minHeight ?? 0);
+  const centerX = box.left + box.width / 2;
+  const centerY = box.top + box.height / 2;
+
+  const maxRadius = Math.hypot(
+    Math.max(centerX, window.innerWidth - centerX),
+    Math.max(centerY, window.innerHeight - centerY)
+  );
+  const diameter = maxRadius * 2;
+  const initialCircleScale = Math.max(
+    0.01,
+    (Math.min(width, height) * scale) / diameter
+  );
+
+  const targetLeft = Math.min(72, Math.max(28, window.innerWidth * 0.07));
+  const targetTop = Math.min(84, Math.max(48, window.innerHeight * 0.08));
+
+  return {
+    top: centerY - height / 2,
+    left: centerX - width / 2,
+    width,
+    height,
+    rotation,
+    scale,
+    centerX,
+    centerY,
+    diameter,
+    initialCircleScale,
+    targetLeft,
+    targetTop,
+  };
+}
 
 function RedSpillOverlay({
   snapshot,
   progress,
   pointerNudgeX,
   pointerNudgeY,
+  mode,
 }: {
   snapshot: Snapshot;
   progress: MotionValue<number>;
   pointerNudgeX: MotionValue<number>;
   pointerNudgeY: MotionValue<number>;
+  mode: "enter" | "exit";
 }) {
   const outerScale = useTransform(
     progress,
@@ -154,6 +216,10 @@ function RedSpillOverlay({
   const bioOpacity = useTransform(progress, [0.58, 0.86], [0, 1]);
   const bioY = useTransform(progress, [0.58, 0.86], [8, 0]);
 
+  // On the way back home the small "Hello / my name is" block fades before
+  // the red circle lands, so the sticker underneath is revealed cleanly.
+  const exitTextOpacity = useTransform(progress, [0, 0.16, 0.34], [0, 0, 1]);
+
   const bodyTop = snapshot.targetTop + 104;
 
   return (
@@ -166,20 +232,22 @@ function RedSpillOverlay({
         overflow: "hidden",
       }}
     >
-      <div
-        style={{
-          position: "fixed",
-          top: snapshot.top,
-          left: snapshot.left,
-          width: snapshot.width,
-          height: snapshot.height,
-          backgroundColor: "#ef4f43",
-          borderRadius: "36px 36px 0 0",
-          transform: `rotate(${snapshot.rotation}deg) scale(${snapshot.scale})`,
-          transformOrigin: "center center",
-          zIndex: 1,
-        }}
-      />
+      {mode === "enter" && (
+        <div
+          style={{
+            position: "fixed",
+            top: snapshot.top,
+            left: snapshot.left,
+            width: snapshot.width,
+            height: snapshot.height,
+            backgroundColor: "#ef4f43",
+            borderRadius: "36px 36px 0 0",
+            transform: `rotate(${snapshot.rotation}deg) scale(${snapshot.scale})`,
+            transformOrigin: "center center",
+            zIndex: 1,
+          }}
+        />
+      )}
 
       <motion.div
         style={{
@@ -283,8 +351,9 @@ function RedSpillOverlay({
           padding: "22px 28px 0",
           color: "#ffffff",
           transformOrigin: "center center",
+          opacity: mode === "exit" ? exitTextOpacity : 1,
           zIndex: 6,
-          willChange: "transform",
+          willChange: "transform, opacity",
         }}
       >
         <h2
@@ -395,30 +464,30 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [phase, setPhase] = useState<
-    "idle" | "holding" | "reversing" | "committed"
-  >("idle");
+  const [phase, setPhase] = useState<TransitionPhase>("idle");
 
-  const phaseRef = useRef<"idle" | "holding" | "reversing" | "committed">(
-    "idle"
-  );
+  const phaseRef = useRef<TransitionPhase>("idle");
   const snapshotRef = useRef<Snapshot | null>(null);
   const targetHrefRef = useRef<string | null>(null);
   const controlsRef = useRef<AnimationPlaybackControls | null>(null);
   const nudgeXControlsRef = useRef<AnimationPlaybackControls | null>(null);
   const nudgeYControlsRef = useRef<AnimationPlaybackControls | null>(null);
+  const entrySnapshotRef = useRef<{
+    snapshot: Snapshot;
+    viewportWidth: number;
+    viewportHeight: number;
+  } | null>(null);
+  const exitStartedRef = useRef(false);
+  const exitFallbackTimerRef = useRef<number | null>(null);
 
   const progress = useMotionValue(0);
   const pointerNudgeX = useMotionValue(0);
   const pointerNudgeY = useMotionValue(0);
 
-  const updatePhase = useCallback(
-    (next: "idle" | "holding" | "reversing" | "committed") => {
-      phaseRef.current = next;
-      setPhase(next);
-    },
-    []
-  );
+  const updatePhase = useCallback((next: TransitionPhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
 
   const cancelRedHold = useCallback(() => {
     if (phaseRef.current !== "holding") return;
@@ -495,61 +564,17 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
 
       if (phaseRef.current !== "idle") return;
 
-      let scale = 1;
-      let rotation = 0;
-
-      // Rotation and hover scale live on the card root; the inner card body
-      // only carries the idle floating translation.
-      const cardRoot = sourceEl.closest("[data-card]");
-      const transformParent =
-        cardRoot instanceof HTMLElement ? cardRoot : sourceEl.parentElement;
-      if (transformParent) {
-        const transform = window.getComputedStyle(transformParent).transform;
-        if (transform && transform !== "none") {
-          const matrix = new DOMMatrix(transform);
-          scale = Math.hypot(matrix.a, matrix.b) || 1;
-          rotation = Math.atan2(matrix.b, matrix.a) * (180 / Math.PI);
-        }
-      }
-
-      const box = sourceEl.getBoundingClientRect();
-      const width = sourceEl.offsetWidth;
-      const height = sourceEl.offsetHeight;
-      const centerX = box.left + box.width / 2;
-      const centerY = box.top + box.height / 2;
-
-      const maxRadius = Math.hypot(
-        Math.max(centerX, window.innerWidth - centerX),
-        Math.max(centerY, window.innerHeight - centerY)
-      );
-      const diameter = maxRadius * 2;
-      const initialCircleScale = Math.max(
-        0.01,
-        (Math.min(width, height) * scale) / diameter
-      );
-
-      const targetLeft = Math.min(72, Math.max(28, window.innerWidth * 0.07));
-      const targetTop = Math.min(84, Math.max(48, window.innerHeight * 0.08));
-
+      const nextSnapshot = measureSnapshot(sourceEl);
       progress.set(0);
       pointerNudgeX.set(0);
       pointerNudgeY.set(0);
       targetHrefRef.current = href;
-      const nextSnapshot: Snapshot = {
-        top: centerY - height / 2,
-        left: centerX - width / 2,
-        width,
-        height,
-        rotation,
-        scale,
-        centerX,
-        centerY,
-        diameter,
-        initialCircleScale,
-        targetLeft,
-        targetTop,
-      };
       snapshotRef.current = nextSnapshot;
+      entrySnapshotRef.current = {
+        snapshot: nextSnapshot,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      };
       setSnapshot(nextSnapshot);
 
       updatePhase("holding");
@@ -569,11 +594,106 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
     [pointerNudgeX, pointerNudgeY, progress, router, updatePhase]
   );
 
+  const beginExit = useCallback(() => {
+    if (phaseRef.current !== "exiting" || exitStartedRef.current) return;
+
+    if (exitFallbackTimerRef.current !== null) {
+      window.clearTimeout(exitFallbackTimerRef.current);
+      exitFallbackTimerRef.current = null;
+    }
+
+    exitStartedRef.current = true;
+    const current = progress.get();
+
+    controlsRef.current?.stop();
+    controlsRef.current = animate(progress, 0, {
+      duration: Math.max(0.24, current * HOLD_DURATION),
+      ease: [0.32, 0.72, 0, 1],
+      onComplete: () => {
+        if (phaseRef.current !== "exiting") return;
+
+        exitStartedRef.current = false;
+        updatePhase("idle");
+        snapshotRef.current = null;
+        setSnapshot(null);
+        targetHrefRef.current = null;
+        entrySnapshotRef.current = null;
+      },
+    });
+  }, [progress, updatePhase]);
+
+  const startRedExit = useCallback(
+    (sourceEl: HTMLElement | null, href: string) => {
+      if (phaseRef.current === "exiting") return;
+
+      // A click must always navigate, even if it lands in the one-frame
+      // window where the entry transition is still committing.
+      if (phaseRef.current !== "idle") {
+        router.push(href);
+        return;
+      }
+
+      router.prefetch(href);
+
+      const entry = entrySnapshotRef.current;
+      const canReuseEntry =
+        entry !== null &&
+        Math.abs(entry.viewportWidth - window.innerWidth) < 2 &&
+        Math.abs(entry.viewportHeight - window.innerHeight) < 2;
+
+      // Prefer the snapshot captured on the way in so the red circle lands
+      // back on the sticker it originally grew from.
+      const nextSnapshot = canReuseEntry
+        ? entry.snapshot
+        : sourceEl
+          ? measureSnapshot(sourceEl, { minWidth: 340, minHeight: 112 })
+          : null;
+
+      if (!nextSnapshot) {
+        router.push(href);
+        return;
+      }
+
+      controlsRef.current?.stop();
+      nudgeXControlsRef.current?.stop();
+      nudgeYControlsRef.current?.stop();
+
+      progress.set(1);
+      pointerNudgeX.set(0);
+      pointerNudgeY.set(0);
+      targetHrefRef.current = href;
+      snapshotRef.current = nextSnapshot;
+      exitStartedRef.current = false;
+      setSnapshot(nextSnapshot);
+      updatePhase("exiting");
+      router.push(href);
+
+      // Never leave the overlay pinned if a navigation is unexpectedly slow
+      // or interrupted: after a short grace period play the reverse anyway.
+      exitFallbackTimerRef.current = window.setTimeout(() => {
+        exitFallbackTimerRef.current = null;
+        beginExit();
+      }, EXIT_NAVIGATION_FALLBACK_MS);
+    },
+    [
+      beginExit,
+      pointerNudgeX,
+      pointerNudgeY,
+      progress,
+      router,
+      updatePhase,
+    ]
+  );
+
   useEffect(() => {
     return () => {
       controlsRef.current?.stop();
       nudgeXControlsRef.current?.stop();
       nudgeYControlsRef.current?.stop();
+      if (exitFallbackTimerRef.current !== null) {
+        window.clearTimeout(exitFallbackTimerRef.current);
+        exitFallbackTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -622,7 +742,20 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
     }
   }, [pathname, phase, progress, updatePhase]);
 
-  const contextValue = useMemo(() => ({ startRedHold }), [startRedHold]);
+  useEffect(() => {
+    if (
+      phase === "exiting" &&
+      targetHrefRef.current &&
+      pathname === targetHrefRef.current
+    ) {
+      beginExit();
+    }
+  }, [pathname, phase, beginExit]);
+
+  const contextValue = useMemo(
+    () => ({ startRedHold, startRedExit }),
+    [startRedHold, startRedExit]
+  );
 
   return (
     <TransitionContext.Provider value={contextValue}>
@@ -633,6 +766,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
           progress={progress}
           pointerNudgeX={pointerNudgeX}
           pointerNudgeY={pointerNudgeY}
+          mode={phase === "exiting" ? "exit" : "enter"}
         />
       )}
     </TransitionContext.Provider>

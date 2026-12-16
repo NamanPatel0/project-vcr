@@ -1,8 +1,10 @@
 "use client";
 
+import { memo } from "react";
+
 import styles from "./card.module.css";
 
-export default function StickyNote() {
+function StickyNote() {
   return (
     <div className={styles.note}>
       <div className={styles.pin} />
@@ -19,3 +21,5 @@ export default function StickyNote() {
     </div>
   );
 }
+
+export default memo(StickyNote);
