@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
 
@@ -9,20 +8,13 @@ export default function AboutPage() {
 
   return (
     <main className={styles.page}>
-      <motion.button
+      <button
         type="button"
         className={styles.back}
         onClick={() => router.push("/")}
-        initial={{ opacity: 0, y: -72 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{
-          duration: 0.42,
-          delay: 0.08,
-          ease: [0.22, 1, 0.36, 1],
-        }}
       >
         Back
-      </motion.button>
+      </button>
 
       <section className={styles.content}>
         <div className={styles.eyebrow}>

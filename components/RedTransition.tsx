@@ -473,6 +473,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         const remaining = 1 - progress.get();
         const currentVel = progress.getVelocity();
 
+        targetHrefRef.current = href;
         controlsRef.current?.stop();
         nudgeXControlsRef.current?.stop();
         nudgeYControlsRef.current?.stop();
@@ -497,9 +498,13 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       let scale = 1;
       let rotation = 0;
 
-      const parent = sourceEl.parentElement;
-      if (parent) {
-        const transform = window.getComputedStyle(parent).transform;
+      // Rotation and hover scale live on the card root; the inner card body
+      // only carries the idle floating translation.
+      const cardRoot = sourceEl.closest("[data-card]");
+      const transformParent =
+        cardRoot instanceof HTMLElement ? cardRoot : sourceEl.parentElement;
+      if (transformParent) {
+        const transform = window.getComputedStyle(transformParent).transform;
         if (transform && transform !== "none") {
           const matrix = new DOMMatrix(transform);
           scale = Math.hypot(matrix.a, matrix.b) || 1;

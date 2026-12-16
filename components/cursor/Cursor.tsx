@@ -37,15 +37,27 @@ export default function Cursor() {
     };
 
     const setDotVisibility = (visible: boolean) => {
-      if (!cursorRef.current) return;
-      cursorRef.current.style.opacity = visible ? "1" : "0";
-      cursorRef.current.style.visibility = visible ? "visible" : "hidden";
+      const el = cursorRef.current;
+      if (!el) return;
+      if (isVisibleRef.current === visible) return;
       isVisibleRef.current = visible;
+      el.style.opacity = visible ? "1" : "0";
+      el.style.visibility = visible ? "visible" : "hidden";
+    };
+
+    const setCustomCursorActive = (active: boolean) => {
+      const root = document.documentElement;
+      const hasClass = root.classList.contains("custom-cursor-active");
+      if (active && !hasClass) {
+        root.classList.add("custom-cursor-active");
+      } else if (!active && hasClass) {
+        root.classList.remove("custom-cursor-active");
+      }
     };
 
     const hideCursor = () => {
       setDotVisibility(false);
-      document.documentElement.classList.remove("custom-cursor-active");
+      setCustomCursorActive(false);
       stopLoop();
     };
 
@@ -112,13 +124,11 @@ export default function Cursor() {
       const hiddenTarget = target?.closest("[data-cursor='hidden']");
 
       if (hiddenTarget) {
-        if (isVisibleRef.current) {
-          setDotVisibility(false);
-        }
+        setDotVisibility(false);
         return;
       }
 
-      document.documentElement.classList.add("custom-cursor-active");
+      setCustomCursorActive(true);
 
       if (!initialized.current || !isVisibleRef.current) {
         position.current.x = e.clientX;
@@ -150,7 +160,7 @@ export default function Cursor() {
 
     return () => {
       stopLoop();
-      document.documentElement.classList.remove("custom-cursor-active");
+      setCustomCursorActive(false);
       window.removeEventListener("touchstart", handleTouch);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointermove", handlePointerMove);

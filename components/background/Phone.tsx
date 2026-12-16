@@ -370,7 +370,12 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
     }
   };
 
-  useEffect(() => clearTimers, []);
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      holdStartRef.current = null;
+    };
+  }, []);
 
   const showQuickTapError = () => {
     setFailed(false);
@@ -421,7 +426,7 @@ function FingerprintScanner({ onUnlock }: { onUnlock: () => void }) {
 
   const handlePointerUpOrCancel = (event: PointerEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    if (!holding) return;
+    if (holdStartRef.current === null) return;
 
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
@@ -549,9 +554,16 @@ export default function Phone({
     controlledFlashlight !== undefined
       ? controlledFlashlight
       : internalFlashlight;
+  const flashlightRef = useRef(flashlight);
+
+  useEffect(() => {
+    flashlightRef.current = flashlight;
+  }, [flashlight]);
 
   const setFlashlight = (next: boolean | ((prev: boolean) => boolean)) => {
-    const resolved = typeof next === "function" ? next(flashlight) : next;
+    const resolved =
+      typeof next === "function" ? next(flashlightRef.current) : next;
+    flashlightRef.current = resolved;
     if (controlledFlashlight === undefined) {
       setInternalFlashlight(resolved);
     }
@@ -613,14 +625,18 @@ export default function Phone({
     }
   };
 
-  const launchAppFromElement = (
-    appId: ParodyAppId,
-    el: HTMLElement | null
-  ) => {
+  const clearCloseTimer = () => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+  };
+
+  const launchAppFromElement = (
+    appId: ParodyAppId,
+    el: HTMLElement | null
+  ) => {
+    clearCloseTimer();
     cancelLaunchRaf();
 
     if (el && screenRef.current) {
@@ -652,9 +668,7 @@ export default function Phone({
     cancelLaunchRaf();
     setAppExpanded(false);
     setActionStep(0);
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-    }
+    clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       setActiveApp(null);
       closeTimerRef.current = null;
@@ -663,6 +677,7 @@ export default function Phone({
 
   const handleUnlock = () => {
     cancelLaunchRaf();
+    clearCloseTimer();
     setUnlocked(true);
     setActiveApp(null);
     setAppExpanded(false);
@@ -671,6 +686,7 @@ export default function Phone({
 
   const handleLock = () => {
     cancelLaunchRaf();
+    clearCloseTimer();
     setUnlocked(false);
     setActiveApp(null);
     setAppExpanded(false);
@@ -682,6 +698,7 @@ export default function Phone({
   const triggerCamera = () => {
     if (cameraTimerRef.current !== null) {
       window.clearTimeout(cameraTimerRef.current);
+      cameraTimerRef.current = null;
     }
     setCameraFlash(true);
     cameraTimerRef.current = window.setTimeout(() => {

@@ -19,6 +19,30 @@ const lines = [
   "all of it barely works but they still be kewl",
 ];
 
+interface TerminalFrame {
+  display: string;
+  wait: number;
+}
+
+// Precompute every typed frame once so the effect only schedules one
+// cancellable timeout at a time (no dangling promises on cleanup).
+const TERMINAL_FRAMES: TerminalFrame[] = (() => {
+  const frames: TerminalFrame[] = [{ display: "", wait: 0 }];
+  let output = "";
+
+  for (const line of lines) {
+    for (const char of line) {
+      output += char;
+      frames.push({ display: output, wait: 25 });
+    }
+    output += "\n";
+    frames.push({ display: output, wait: 180 });
+  }
+
+  frames.push({ display: output, wait: 1200 });
+  return frames;
+})();
+
 export default function TerminalHUD() {
   const [display, setDisplay] = useState("");
   const terminalRef = useRef<HTMLPreElement>(null);
@@ -26,54 +50,39 @@ export default function TerminalHUD() {
   useEffect(() => {
     let cancelled = false;
     let timeoutId: number | null = null;
+    let index = 0;
 
-    const wait = (ms: number) =>
-      new Promise<void>((resolve) => {
-        timeoutId = window.setTimeout(() => {
-          timeoutId = null;
-          resolve();
-        }, ms);
-      });
+    const scheduleNext = (wait: number) => {
+      timeoutId = window.setTimeout(() => {
+        timeoutId = null;
+        if (cancelled) return;
 
-    async function runTerminal() {
-      while (!cancelled) {
-        let output = "";
-        setDisplay("");
-
-        for (const line of lines) {
-          if (cancelled) return;
-
-          for (const char of line) {
-            if (cancelled) return;
-
-            output += char;
-            setDisplay(output);
-            await wait(25);
-          }
-
-          if (cancelled) return;
-          output += "\n";
-          setDisplay(output);
-          await wait(180);
+        index += 1;
+        if (index >= TERMINAL_FRAMES.length) {
+          index = 0;
         }
 
-        await wait(1200);
-      }
-    }
+        const frame = TERMINAL_FRAMES[index];
+        setDisplay(frame.display);
+        scheduleNext(frame.wait);
+      }, wait);
+    };
 
-    runTerminal();
+    scheduleNext(TERMINAL_FRAMES[0].wait);
 
     return () => {
       cancelled = true;
       if (timeoutId !== null) {
         window.clearTimeout(timeoutId);
+        timeoutId = null;
       }
     };
   }, []);
 
   useEffect(() => {
-    if (terminalRef.current) {
-      terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+    const terminal = terminalRef.current;
+    if (terminal) {
+      terminal.scrollTop = terminal.scrollHeight;
     }
   }, [display]);
 
