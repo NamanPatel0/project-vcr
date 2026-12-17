@@ -33,6 +33,13 @@ interface Snapshot {
   initialCircleScale: number;
   targetLeft: number;
   targetTop: number;
+  borderRadius: string;
+  paddingTop: number;
+  paddingLeft: number;
+  paddingRight: number;
+  headingFontSize: number;
+  paragraphFontSize: number;
+  paragraphMarginTop: number;
 }
 
 type TransitionPhase = "idle" | "holding" | "reversing" | "committed" | "exiting";
@@ -40,6 +47,7 @@ type TransitionPhase = "idle" | "holding" | "reversing" | "committed" | "exiting
 interface TransitionContextValue {
   startRedHold: (sourceEl: HTMLElement | null, href: string) => void;
   startRedExit: (sourceEl: HTMLElement | null, href: string) => void;
+  isExiting: boolean;
 }
 
 const TransitionContext = createContext<TransitionContextValue | null>(null);
@@ -54,6 +62,25 @@ export function useRedTransition() {
 
 const HOLD_DURATION = 0.68;
 const EXIT_NAVIGATION_FALLBACK_MS = 420;
+const EXIT_MIN_SCALE = 0.0001;
+const MOBILE_ABOUT_QUERY = "(max-width: 640px)";
+
+function readSafeAreaInsetTop() {
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);";
+  document.body.appendChild(probe);
+  const value = parseFloat(window.getComputedStyle(probe).paddingTop) || 0;
+  probe.remove();
+  return value;
+}
+
+function readRootFontSize() {
+  return (
+    parseFloat(window.getComputedStyle(document.documentElement).fontSize) ||
+    16
+  );
+}
 
 function measureSnapshot(
   sourceEl: HTMLElement,
@@ -93,7 +120,29 @@ function measureSnapshot(
   );
 
   const targetLeft = Math.min(72, Math.max(28, window.innerWidth * 0.07));
-  const targetTop = Math.min(84, Math.max(48, window.innerHeight * 0.08));
+  // Keep the overlay copy of the eyebrow aligned with the real /about page.
+  // The compact layout uses a fixed top offset (plus safe-area) instead of
+  // the desktop 8vh padding; using the desktop formula on mobile made the
+  // content jump when the overlay handed off to the page.
+  const targetTop = window.matchMedia(MOBILE_ABOUT_QUERY).matches
+    ? Math.max(20, readSafeAreaInsetTop()) + 64
+    : Math.min(84, Math.max(48, window.innerHeight * 0.08));
+
+  const sourceStyle = window.getComputedStyle(sourceEl);
+  const heading = sourceEl.querySelector("h2");
+  const paragraph = sourceEl.querySelector("p");
+  const headingStyle = heading ? window.getComputedStyle(heading) : sourceStyle;
+  const paragraphStyle = paragraph
+    ? window.getComputedStyle(paragraph)
+    : sourceStyle;
+
+  const paddingTop = parseFloat(sourceStyle.paddingTop) || 0;
+  const paddingLeft = parseFloat(sourceStyle.paddingLeft) || 0;
+  const paddingRight = parseFloat(sourceStyle.paddingRight) || 0;
+  const borderRadius = sourceStyle.borderRadius || "36px 36px 0 0";
+  const headingFontSize = parseFloat(headingStyle.fontSize) || 38.4;
+  const paragraphFontSize = parseFloat(paragraphStyle.fontSize) || 20;
+  const paragraphMarginTop = parseFloat(paragraphStyle.marginTop) || 6;
 
   return {
     top: centerY - height / 2,
@@ -108,6 +157,13 @@ function measureSnapshot(
     initialCircleScale,
     targetLeft,
     targetTop,
+    borderRadius,
+    paddingTop,
+    paddingLeft,
+    paddingRight,
+    headingFontSize,
+    paragraphFontSize,
+    paragraphMarginTop,
   };
 }
 
@@ -117,21 +173,35 @@ function RedSpillOverlay({
   pointerNudgeX,
   pointerNudgeY,
   mode,
+  hideExitBody,
 }: {
   snapshot: Snapshot;
   progress: MotionValue<number>;
   pointerNudgeX: MotionValue<number>;
   pointerNudgeY: MotionValue<number>;
   mode: "enter" | "exit";
+  hideExitBody: boolean;
 }) {
-  const outerScale = useTransform(
-    progress,
-    [0, 0.82, 0.95, 1],
-    [snapshot.initialCircleScale, 1.04, 1.11, 1.08]
+  const isExit = mode === "exit";
+  // Clamp the shared progress so a cancelled or re-grabbed tween can never
+  // extrapolate past its endpoints and make layers shrink/shift harshly.
+  const p = useTransform(progress, (value) =>
+    Math.max(0, Math.min(1, Number(value)))
   );
-  const outerRotate = useTransform(progress, [0, 1], [0, 64]);
+
+  const outerScale = useTransform(
+    p,
+    [0, 0.82, 0.95, 1],
+    [
+      isExit ? EXIT_MIN_SCALE : snapshot.initialCircleScale,
+      1.04,
+      1.11,
+      1.08,
+    ]
+  );
+  const outerRotate = useTransform(p, [0, 1], [0, 64]);
   const outerRadius = useTransform(
-    progress,
+    p,
     [0, 0.45, 0.8, 1],
     [
       "44% 56% 52% 48% / 48% 42% 58% 52%",
@@ -142,13 +212,17 @@ function RedSpillOverlay({
   );
 
   const innerScale = useTransform(
-    progress,
+    p,
     [0, 0.88, 1],
-    [snapshot.initialCircleScale, 1.01, 1.05]
+    [
+      isExit ? EXIT_MIN_SCALE : snapshot.initialCircleScale,
+      1.01,
+      1.05,
+    ]
   );
-  const innerRotate = useTransform(progress, [0, 1], [0, -38]);
+  const innerRotate = useTransform(p, [0, 1], [0, -38]);
   const innerRadius = useTransform(
-    progress,
+    p,
     [0, 0.5, 1],
     [
       "52% 48% 49% 51% / 49% 52% 48% 51%",
@@ -157,30 +231,30 @@ function RedSpillOverlay({
     ]
   );
 
-  const drop1X = useTransform(progress, [0, 0.45, 0.9, 1], [0, 68, 20, 0]);
-  const drop1Y = useTransform(progress, [0, 0.45, 0.9, 1], [0, -46, -12, 0]);
+  const drop1X = useTransform(p, [0, 0.45, 0.9, 1], [0, 68, 20, 0]);
+  const drop1Y = useTransform(p, [0, 0.45, 0.9, 1], [0, -46, -12, 0]);
   const drop1Scale = useTransform(
-    progress,
+    p,
     [0, 0.15, 0.55, 0.95, 1],
-    [0.2, 1.15, 0.9, 0.4, 0]
+    isExit ? [0, 1.15, 0.9, 0.4, 0] : [0.2, 1.15, 0.9, 0.4, 0]
   );
 
-  const drop2X = useTransform(progress, [0, 0.5, 0.92, 1], [0, -64, -18, 0]);
-  const drop2Y = useTransform(progress, [0, 0.5, 0.92, 1], [0, 52, 14, 0]);
+  const drop2X = useTransform(p, [0, 0.5, 0.92, 1], [0, -64, -18, 0]);
+  const drop2Y = useTransform(p, [0, 0.5, 0.92, 1], [0, 52, 14, 0]);
   const drop2Scale = useTransform(
-    progress,
+    p,
     [0, 0.2, 0.6, 0.95, 1],
-    [0.15, 1.05, 0.85, 0.35, 0]
+    isExit ? [0, 1.05, 0.85, 0.35, 0] : [0.15, 1.05, 0.85, 0.35, 0]
   );
 
-  const ringScale = useTransform(progress, [0, 0.75, 1], [0.95, 1.32, 1.45]);
+  const ringScale = useTransform(p, [0, 0.75, 1], [0.95, 1.32, 1.45]);
   const ringOpacity = useTransform(
-    progress,
+    p,
     [0, 0.15, 0.75, 1],
     [0, 0.55, 0.2, 0]
   );
 
-  const pullWeight = useTransform(progress, [0, 0.7, 1], [1, 0.6, 0]);
+  const pullWeight = useTransform(p, [0, 0.7, 1], [1, 0.6, 0]);
   const waveX = useTransform([pointerNudgeX, pullWeight], ([px, pw]) =>
     Number(px) * Number(pw)
   );
@@ -188,51 +262,82 @@ function RedSpillOverlay({
     Number(py) * Number(pw)
   );
 
+  const aboutRootFontSize = readRootFontSize();
+  const aboutHeadingFontSize = aboutRootFontSize * 2.4;
+  const aboutParagraphFontSize = aboutRootFontSize * 1.25;
+
   const textX = useTransform(
-    progress,
+    p,
     [0, 1],
     [snapshot.left, snapshot.targetLeft - 28]
   );
   const textY = useTransform(
-    progress,
+    p,
     [0, 1],
     [snapshot.top, snapshot.targetTop - 22]
   );
-  const textRotate = useTransform(
-    progress,
-    [0, 0.45, 1],
-    [snapshot.rotation, -3.5, 0]
-  );
+  const textRotate = useTransform(p, [0, 0.45, 1], [snapshot.rotation, -3.5, 0]);
   const textScale = useTransform(
-    progress,
+    p,
     [0, 0.5, 1],
     [snapshot.scale, snapshot.scale * 1.04, 1]
   );
+  const textPaddingTop = useTransform(
+    p,
+    [0, 1],
+    [`${snapshot.paddingTop}px`, "22px"]
+  );
+  const textPaddingLeft = useTransform(
+    p,
+    [0, 1],
+    [`${snapshot.paddingLeft}px`, "28px"]
+  );
+  const textPaddingRight = useTransform(
+    p,
+    [0, 1],
+    [`${snapshot.paddingRight}px`, "28px"]
+  );
+  const textHeadingFontSize = useTransform(
+    p,
+    [0, 1],
+    [`${snapshot.headingFontSize}px`, `${aboutHeadingFontSize}px`]
+  );
+  const textParagraphFontSize = useTransform(
+    p,
+    [0, 1],
+    [`${snapshot.paragraphFontSize}px`, `${aboutParagraphFontSize}px`]
+  );
+  const textParagraphMarginTop = useTransform(
+    p,
+    [0, 1],
+    [`${snapshot.paragraphMarginTop}px`, "6px"]
+  );
 
   // Settle completely to y = 0 early so the handoff to /about has zero vertical shift
-  const titleOpacity = useTransform(progress, [0.52, 0.78], [0, 1]);
-  const titleY = useTransform(progress, [0.52, 0.78], [8, 0]);
+  const titleOpacity = useTransform(p, [0.52, 0.78], [0, 1]);
+  const titleY = useTransform(p, [0.52, 0.78], [8, 0]);
 
-  const bioOpacity = useTransform(progress, [0.58, 0.86], [0, 1]);
-  const bioY = useTransform(progress, [0.58, 0.86], [8, 0]);
-
-  // On the way back home the small "Hello / my name is" block fades before
-  // the red circle lands, so the sticker underneath is revealed cleanly.
-  const exitTextOpacity = useTransform(progress, [0, 0.16, 0.34], [0, 0, 1]);
+  const bioOpacity = useTransform(p, [0.58, 0.86], [0, 1]);
+  const bioY = useTransform(p, [0.58, 0.86], [8, 0]);
 
   const bodyTop = snapshot.targetTop + 104;
+  const showBody = !(isExit && hideExitBody);
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9998,
-        pointerEvents: "none",
-        overflow: "hidden",
-      }}
-    >
-      {mode === "enter" && (
+    <>
+      {/* Background/circle layer. On enter it sits above everything with the
+          text layer. On exit it stays below the home cards/phone (but above
+          /about) so the shrinking red circle never covers foreground UI. */}
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: isExit ? 15 : 9998,
+          pointerEvents: "none",
+          overflow: "hidden",
+        }}
+      >
+        {mode === "enter" && (
         <div
           style={{
             position: "fixed",
@@ -241,7 +346,7 @@ function RedSpillOverlay({
             width: snapshot.width,
             height: snapshot.height,
             backgroundColor: "#ef4f43",
-            borderRadius: "36px 36px 0 0",
+            borderRadius: snapshot.borderRadius,
             transform: `rotate(${snapshot.rotation}deg) scale(${snapshot.scale})`,
             transformOrigin: "center center",
             zIndex: 1,
@@ -335,59 +440,78 @@ function RedSpillOverlay({
           willChange: "transform",
         }}
       />
+      </div>
 
-      <motion.div
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          x: textX,
-          y: textY,
-          rotate: textRotate,
-          scale: textScale,
-          width: snapshot.width,
-          height: snapshot.height,
-          boxSizing: "border-box",
-          padding: "22px 28px 0",
-          color: "#ffffff",
-          transformOrigin: "center center",
-          opacity: mode === "exit" ? exitTextOpacity : 1,
-          zIndex: 6,
-          willChange: "transform, opacity",
-        }}
-      >
-        <h2
-          style={{
-            margin: 0,
-            fontSize: "2.4rem",
-            fontWeight: 800,
-            lineHeight: 1,
-          }}
-        >
-          Hello
-        </h2>
-        <p
-          style={{
-            margin: "6px 0 0",
-            fontSize: "1.25rem",
-            fontWeight: 500,
-          }}
-        >
-          my name is
-        </p>
-      </motion.div>
-
+      {/* Text layer. It always stays above the home cards (z9998) so the
+          "Hello / my name is" eyebrow can visibly travel from /about back
+          into the sticker in both directions. */}
       <div
         style={{
           position: "fixed",
-          top: bodyTop,
-          left: snapshot.targetLeft,
-          right: snapshot.targetLeft,
-          maxWidth: 960,
-          color: "#ffffff",
-          zIndex: 6,
+          inset: 0,
+          zIndex: 9998,
+          pointerEvents: "none",
+          overflow: "hidden",
         }}
       >
+        <motion.div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            x: textX,
+            y: textY,
+            rotate: textRotate,
+            scale: textScale,
+            width: snapshot.width,
+            height: snapshot.height,
+            boxSizing: "border-box",
+            paddingTop: textPaddingTop,
+            paddingLeft: textPaddingLeft,
+            paddingRight: textPaddingRight,
+            color: "#ffffff",
+            transformOrigin: "center center",
+            opacity: 1,
+            zIndex: 6,
+            willChange: "transform",
+          }}
+        >
+          <motion.h2
+            style={{
+              margin: 0,
+              fontSize: textHeadingFontSize,
+              fontWeight: 800,
+              lineHeight: 1,
+            }}
+          >
+            Hello
+          </motion.h2>
+          <motion.p
+            style={{
+              marginTop: textParagraphMarginTop,
+              marginBottom: 0,
+              marginLeft: 0,
+              marginRight: 0,
+              fontSize: textParagraphFontSize,
+              fontWeight: 500,
+            }}
+          >
+            my name is
+          </motion.p>
+        </motion.div>
+
+        {showBody && (
+          <div
+            style={{
+              position: "fixed",
+              top: bodyTop,
+              left: snapshot.targetLeft,
+              right: snapshot.targetLeft,
+              maxWidth: 960,
+              color: "#ffffff",
+              zIndex: 6,
+            }}
+          >
         <motion.div
           style={{
             margin: 0,
@@ -453,9 +577,11 @@ function RedSpillOverlay({
             religiously along with transformers. saying I&apos;ve seen tokyo drift
             and cars 1 like a thousand times wont be too far fetched.
           </p>
-        </motion.div>
+          </motion.div>
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -465,6 +591,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
 
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [phase, setPhase] = useState<TransitionPhase>("idle");
+  const [exitBodyHidden, setExitBodyHidden] = useState(false);
 
   const phaseRef = useRef<TransitionPhase>("idle");
   const snapshotRef = useRef<Snapshot | null>(null);
@@ -479,6 +606,10 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const exitStartedRef = useRef(false);
   const exitFallbackTimerRef = useRef<number | null>(null);
+  const frozenSourceRef = useRef<{
+    root: HTMLElement;
+    card: HTMLElement | null;
+  } | null>(null);
 
   const progress = useMotionValue(0);
   const pointerNudgeX = useMotionValue(0);
@@ -489,11 +620,66 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
     setPhase(next);
   }, []);
 
+  const freezeSourceCard = useCallback((sourceEl: HTMLElement) => {
+    if (frozenSourceRef.current) return;
+
+    const root = sourceEl.closest("[data-card]");
+    if (!(root instanceof HTMLElement)) return;
+    const card =
+      sourceEl.parentElement instanceof HTMLElement
+        ? sourceEl.parentElement
+        : null;
+
+    // Pause the idle float/entrance animations at their current frame and
+    // lock the hover transform so the source card stays exactly where the
+    // snapshot was measured. Otherwise the card keeps drifting/transitioning
+    // underneath the overlay and pops when a cancelled transition unmounts.
+    root.style.animationPlayState = "paused";
+    if (card) card.style.animationPlayState = "paused";
+
+    const rootStyle = window.getComputedStyle(root);
+    const currentTransform = rootStyle.transform;
+    root.style.transition = "none";
+    root.style.transform =
+      currentTransform && currentTransform !== "none"
+        ? currentTransform
+        : "none";
+
+    if (card) {
+      const cardStyle = window.getComputedStyle(card);
+      card.style.translate =
+        cardStyle.translate && cardStyle.translate !== "none"
+          ? cardStyle.translate
+          : "0px";
+    }
+
+    frozenSourceRef.current = { root, card };
+  }, []);
+
+  const restoreFrozenSourceCard = useCallback(() => {
+    const frozen = frozenSourceRef.current;
+    if (!frozen) return;
+    frozenSourceRef.current = null;
+
+    const { root, card } = frozen;
+    if (!root.isConnected) return;
+
+    root.style.animationPlayState = "";
+    root.style.transition = "";
+    if (card) {
+      card.style.animationPlayState = "";
+      card.style.translate = "";
+    }
+    // Flush the restored transition before releasing the locked transform so
+    // the card eases back from its frozen position instead of snapping.
+    void root.offsetWidth;
+    root.style.transform = "";
+  }, []);
+
   const cancelRedHold = useCallback(() => {
     if (phaseRef.current !== "holding") return;
 
     const current = progress.get();
-    const currentVel = progress.getVelocity();
     const reverseDuration = Math.max(0.24, current * HOLD_DURATION * 0.68);
 
     controlsRef.current?.stop();
@@ -502,18 +688,15 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
     updatePhase("reversing");
 
     nudgeXControlsRef.current = animate(pointerNudgeX, 0, {
-      velocity: pointerNudgeX.getVelocity(),
       duration: reverseDuration,
       ease: [0.22, 1, 0.36, 1],
     });
     nudgeYControlsRef.current = animate(pointerNudgeY, 0, {
-      velocity: pointerNudgeY.getVelocity(),
       duration: reverseDuration,
       ease: [0.22, 1, 0.36, 1],
     });
 
     controlsRef.current = animate(progress, 0, {
-      velocity: currentVel,
       duration: reverseDuration,
       ease: [0.22, 1, 0.36, 1],
       onComplete: () => {
@@ -526,6 +709,12 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       },
     });
   }, [pointerNudgeX, pointerNudgeY, progress, updatePhase]);
+
+  useEffect(() => {
+    if (phase === "idle") {
+      restoreFrozenSourceCard();
+    }
+  }, [phase, restoreFrozenSourceCard]);
 
   const startRedHold = useCallback(
     (sourceEl: HTMLElement | null, href: string) => {
@@ -540,7 +729,6 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
 
       if (phaseRef.current === "reversing" && snapshotRef.current) {
         const remaining = 1 - progress.get();
-        const currentVel = progress.getVelocity();
 
         targetHrefRef.current = href;
         controlsRef.current?.stop();
@@ -549,7 +737,6 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         updatePhase("holding");
 
         controlsRef.current = animate(progress, 1, {
-          velocity: currentVel,
           duration: Math.max(0.22, remaining * HOLD_DURATION),
           ease: [0.32, 0.72, 0, 1],
           onComplete: () => {
@@ -564,6 +751,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
 
       if (phaseRef.current !== "idle") return;
 
+      freezeSourceCard(sourceEl);
       const nextSnapshot = measureSnapshot(sourceEl);
       progress.set(0);
       pointerNudgeX.set(0);
@@ -591,7 +779,14 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         },
       });
     },
-    [pointerNudgeX, pointerNudgeY, progress, router, updatePhase]
+    [
+      freezeSourceCard,
+      pointerNudgeX,
+      pointerNudgeY,
+      progress,
+      router,
+      updatePhase,
+    ]
   );
 
   const beginExit = useCallback(() => {
@@ -664,6 +859,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       targetHrefRef.current = href;
       snapshotRef.current = nextSnapshot;
       exitStartedRef.current = false;
+      setExitBodyHidden(false);
       setSnapshot(nextSnapshot);
       updatePhase("exiting");
       router.push(href);
@@ -694,6 +890,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(exitFallbackTimerRef.current);
         exitFallbackTimerRef.current = null;
       }
+      frozenSourceRef.current = null;
     };
   }, []);
 
@@ -744,17 +941,44 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (
-      phase === "exiting" &&
-      targetHrefRef.current &&
-      pathname === targetHrefRef.current
+      phase !== "exiting" ||
+      !targetHrefRef.current ||
+      pathname !== targetHrefRef.current
     ) {
-      beginExit();
+      return;
     }
+
+    const frame = window.requestAnimationFrame(() => {
+      if (phaseRef.current !== "exiting") return;
+
+      setExitBodyHidden(true);
+
+      // Re-measure the sticker once the home route has mounted. The Card
+      // freezes itself at its resting geometry while `isExiting` is true, so
+      // this snapshot is the exact point the reverse text interpolation must
+      // land on. The entry snapshot may have been captured while hovered /
+      // floating and would otherwise pop when the overlay unmounts.
+      if (!exitStartedRef.current) {
+        const header = document.querySelector<HTMLElement>(
+          "[data-sticker-header]"
+        );
+        if (header) {
+          const landingSnapshot = measureSnapshot(header);
+          snapshotRef.current = landingSnapshot;
+          setSnapshot(landingSnapshot);
+        }
+      }
+
+      beginExit();
+    });
+
+    return () => window.cancelAnimationFrame(frame);
   }, [pathname, phase, beginExit]);
 
+  const isExiting = phase === "exiting";
   const contextValue = useMemo(
-    () => ({ startRedHold, startRedExit }),
-    [startRedHold, startRedExit]
+    () => ({ startRedHold, startRedExit, isExiting }),
+    [startRedHold, startRedExit, isExiting]
   );
 
   return (
@@ -767,6 +991,7 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
           pointerNudgeX={pointerNudgeX}
           pointerNudgeY={pointerNudgeY}
           mode={phase === "exiting" ? "exit" : "enter"}
+          hideExitBody={exitBodyHidden}
         />
       )}
     </TransitionContext.Provider>

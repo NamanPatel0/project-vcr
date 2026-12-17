@@ -7,6 +7,7 @@
   transform: translateY(0) scale(1) rotate(var(--rot, 0deg));
   transform-origin: center center;
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 20;
   --enter-y: 30px;
   --enter-scale: 0.92;
   --enter-rot: var(--rot, 0deg);

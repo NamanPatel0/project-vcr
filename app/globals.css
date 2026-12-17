@@ -7,6 +7,16 @@ body {
   margin: 0;
   padding: 0;
   font-family: var(--font-geist-sans), sans-serif;
+  /* Keep native scrolling, but never reserve/show the browser scrollbar. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 * {
@@ -15,7 +25,7 @@ body {
 
 body {
   min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100svh;
   background: #faf7f2;
 }
 
@@ -35,7 +45,8 @@ button {
 .homeViewport {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: 100vh;
+  height: 100svh;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -52,23 +63,24 @@ button {
   /* Visual bounding box of the 340x660 phone rotated -10deg. */
   --phone-bbox-w: calc(449.45px * var(--ps));
   --phone-bbox-h: calc(709.02px * var(--ps));
-  /* Aspect-ratio-aware nudges. (100vw - 170dvh) behaves like
+  /* Aspect-ratio-aware nudges. (100vw - 170svh) behaves like
      vw * (aspectRatio - 1.7), so cards open up on 16:9/ultrawide and
      stay pulled inward on 16:10, 4:3 and short landscape windows. */
   --me-x: clamp(
     0px,
-    calc((100vw - 170dvh) * 0.3 + (100vw - 1366px) * 0.01),
+    calc((100vw - 170svh) * 0.3 + (100vw - 1366px) * 0.01),
     80px
   );
   --work-inset: clamp(
     0px,
-    calc((100vw - 170dvh) * 0.1 + (100vw - 1500px) * 0.008),
+    calc((100vw - 170svh) * 0.1 + (100vw - 1500px) * 0.008),
     40px
   );
   position: relative;
   flex-shrink: 0;
   width: 100vw;
-  height: 100dvh;
+  height: 100vh;
+  height: 100svh;
 }
 
 @supports (width: calc(100vw / 1240px * 1px)) {
@@ -77,12 +89,12 @@ button {
        first client render always agree (no JS viewport snapshot/jump). */
     --s: clamp(
       0.34,
-      min(1.65, calc(100vw / 1240px), calc(100dvh / 720px)),
+      min(1.65, calc(100vw / 1240px), calc(100svh / 720px)),
       1.65
     );
     --ps: clamp(
       0.34,
-      min(1.24, calc(100dvh / 900px), calc(100vw / 1600px)),
+      min(1.24, calc(100svh / 900px), calc(100vw / 1600px)),
       1.24
     );
   }
@@ -92,10 +104,11 @@ button {
   position: absolute;
   top: var(--pad-y);
   bottom: var(--pad-y);
+  /* Keep the stack unpositioned as a stacking context so the sticker card
+     can drop beneath the exit circle while the other cards stay above it. */
   left: var(--edge);
   /* Leave the slanted phone's full footprint plus breathing room clear. */
   right: calc(var(--edge) + var(--phone-bbox-w) + var(--phone-gap));
-  z-index: 20;
 }
 
 .phoneSlot {
@@ -107,6 +120,7 @@ button {
     position: relative;
     width: 100%;
     min-height: 100dvh;
+    min-height: 100svh;
     height: auto;
     overflow-x: clip;
     overflow-y: visible;
@@ -132,7 +146,6 @@ button {
     width: 100%;
     min-height: 0;
     padding: max(28px, env(safe-area-inset-top)) var(--mobile-gutter) 0;
-    z-index: 20;
   }
 
   .phoneSlot {

@@ -75,7 +75,23 @@ function Card({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchMovedRef = useRef(false);
 
-  const { startRedHold } = useRedTransition();
+  const { startRedHold, isExiting } = useRedTransition();
+
+  // While the back transition is running, keep the sticker frozen at its
+  // resting geometry and hide its header copy so the overlay's eyebrow can
+  // land on it exactly. The entrance animation is not replayed afterwards;
+  // the idle float animation resumes from rest once the handoff is done.
+  const freezeForExit = isSticker && isExiting;
+  const [skipEntrance] = useState(freezeForExit);
+  const cardAnchorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (freezeForExit && cardAnchorRef.current) {
+      // Keep the entrance animation suppressed for the rest of this mount so
+      // it cannot replay after the exit handoff clears the freeze styles.
+      cardAnchorRef.current.style.animation = "none";
+    }
+  }, [freezeForExit]);
 
   useEffect(() => {
     return () => {
@@ -105,10 +121,26 @@ function Card({
 
   return (
     <div
+      ref={cardAnchorRef}
       data-card
       data-card-id={id}
       className={styles.cardAnchor}
-      style={cardStyle}
+      style={{
+        ...cardStyle,
+        ...(skipEntrance && { animation: "none" }),
+        ...(freezeForExit && {
+          // Drop beneath the exit circle (z-index 15) so the shrinking red
+          // mask uncovers the sticker body instead of the title/ticker
+          // painting over the red surface.
+          zIndex: 14,
+          transition: "none",
+          // Match the resting transform for the active layout: desktop cards
+          // keep their rotation, compact cards are explicitly unrotated.
+          transform: window.matchMedia(MOBILE_LAYOUT_QUERY).matches
+            ? "none"
+            : "rotate(var(--rot))",
+        }),
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType !== "mouse") return;
         if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) return;
@@ -175,14 +207,19 @@ function Card({
         `}
         style={{
           backgroundColor: isSticker ? "#faf7f2" : color,
+          ...(freezeForExit && { animation: "none", translate: "none" }),
         }}
       >
         {isSticker ? (
           <>
-            <div ref={redRef} className={styles.redMorph}>
-              <h2>Hello</h2>
+            <div ref={redRef} className={styles.redMorph} data-sticker-header>
+              <h2 style={freezeForExit ? { visibility: "hidden" } : undefined}>
+                Hello
+              </h2>
 
-              <p>my name is</p>
+              <p style={freezeForExit ? { visibility: "hidden" } : undefined}>
+                my name is
+              </p>
             </div>
 
             <div className={styles.stickerBody}>

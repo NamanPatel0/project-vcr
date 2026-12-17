@@ -9,12 +9,14 @@ import { RedTransitionProvider } from "@/components/RedTransition";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "block",
 });
 
 const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
   weight: ["700"],
+  display: "block",
 });
 
 export const metadata: Metadata = {
