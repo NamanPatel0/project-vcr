@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { useRedTransition } from "@/components/RedTransition";
+import { useRedTransition } from "@/components/shared/RedTransition";
 
 import Marquee from "./Marquee";
 import CameraHUD from "./CameraHUD";

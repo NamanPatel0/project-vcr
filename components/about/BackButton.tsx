@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 
-import { useRedTransition } from "@/components/RedTransition";
+import { useRedTransition } from "@/components/shared/RedTransition";
 
 interface BackButtonProps {
   className?: string;

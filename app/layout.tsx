@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Caveat, Geist } from "next/font/google";
 import "./globals.css";
 
-import Cursor from "@/components/cursor/Cursor";
-import { RedTransitionProvider } from "@/components/RedTransition";
+import Cursor from "@/components/shared/Cursor";
+import { RedTransitionProvider } from "@/components/shared/RedTransition";
 
 
 const geistSans = Geist({

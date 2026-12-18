@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import Background from "@/components/background/Background";
-import Phone from "@/components/background/Phone";
-import Card from "@/components/card/Card";
+import Background from "./Background";
+import Phone from "@/components/phone/Phone";
+import Card from "./Card";
 import { workspaceCards } from "@/lib/workspace";
 
 export default function Workspace() {
