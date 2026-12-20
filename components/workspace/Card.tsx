@@ -2,7 +2,11 @@
 
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { useRedTransition } from "@/components/shared/RedTransition";
+import {
+  prefetchRedTransition,
+  useRedTransition,
+} from "@/components/shared/RedTransition";
+import { MOBILE_LAYOUT_QUERY, getMediaQuery } from "@/lib/breakpoints";
 
 import Marquee from "./Marquee";
 import CameraHUD from "./CameraHUD";
@@ -10,9 +14,6 @@ import TerminalHUD from "./TerminalHUD";
 import StickyNote from "./StickyNote";
 
 import styles from "./card.module.css";
-
-const MOBILE_LAYOUT_QUERY =
-  "(max-width: 640px), (max-width: 900px) and (orientation: portrait)";
 
 interface CardProps {
   id: string;
@@ -70,6 +71,7 @@ function Card({
 
   const [hovered, setHovered] = useState(false);
 
+  const cardAnchorRef = useRef<HTMLDivElement>(null);
   const redRef = useRef<HTMLDivElement>(null);
   const touchTimerRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -79,16 +81,18 @@ function Card({
 
   // While the back transition is running, keep the sticker frozen at its
   // resting geometry and hide its header copy so the overlay's eyebrow can
-  // land on it exactly. The entrance animation is not replayed afterwards;
-  // the idle float animation resumes from rest once the handoff is done.
+  // land on it exactly. The home route mounts during the exit phase, so a
+  // card that starts frozen remembers it for the rest of this mount (even
+  // after `isExiting` clears) and its entrance never replays under the
+  // handoff.
   const freezeForExit = isSticker && isExiting;
-  const [skipEntrance] = useState(freezeForExit);
-  const cardAnchorRef = useRef<HTMLDivElement>(null);
+  const [mountedFrozen] = useState(freezeForExit);
+  const entranceSuppressed = mountedFrozen || freezeForExit;
 
   useEffect(() => {
     if (freezeForExit && cardAnchorRef.current) {
-      // Keep the entrance animation suppressed for the rest of this mount so
-      // it cannot replay after the exit handoff clears the freeze styles.
+      // Pin the suppression on the DOM too, in case this card instance
+      // survived navigation and can no longer rely on its mount state.
       cardAnchorRef.current.style.animation = "none";
     }
   }, [freezeForExit]);
@@ -109,6 +113,9 @@ function Card({
     }
   };
 
+  const isMobileLayout = () =>
+    getMediaQuery(MOBILE_LAYOUT_QUERY)?.matches ?? false;
+
   const cardStyle = {
     "--x": x,
     "--y": y,
@@ -124,26 +131,17 @@ function Card({
       ref={cardAnchorRef}
       data-card
       data-card-id={id}
-      className={styles.cardAnchor}
+      className={`${styles.cardAnchor} ${
+        freezeForExit ? styles.cardFrozen : ""
+      }`}
       style={{
         ...cardStyle,
-        ...(skipEntrance && { animation: "none" }),
-        ...(freezeForExit && {
-          // Drop beneath the exit circle (z-index 15) so the shrinking red
-          // mask uncovers the sticker body instead of the title/ticker
-          // painting over the red surface.
-          zIndex: 14,
-          transition: "none",
-          // Match the resting transform for the active layout: desktop cards
-          // keep their rotation, compact cards are explicitly unrotated.
-          transform: window.matchMedia(MOBILE_LAYOUT_QUERY).matches
-            ? "none"
-            : "rotate(var(--rot))",
-        }),
+        ...(entranceSuppressed && { animation: "none" }),
       }}
       onPointerEnter={(event) => {
         if (event.pointerType !== "mouse") return;
-        if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) return;
+        if (isSticker) prefetchRedTransition();
+        if (isMobileLayout()) return;
         setHovered(true);
       }}
       onPointerLeave={(event) => {
@@ -160,6 +158,7 @@ function Card({
           return;
         }
 
+        prefetchRedTransition();
         clearTouchHold();
         touchStartRef.current = { x: event.clientX, y: event.clientY };
         touchMovedRef.current = false;
@@ -186,6 +185,10 @@ function Card({
       }}
       onPointerUp={(event) => {
         if (!isSticker || event.pointerType === "mouse") return;
+        // A quick tap never reaches the 140ms hold timer, so start the
+        // transition from the release instead. A real hold was already
+        // started by the timer and is released by the provider's window
+        // `pointerup` listener.
         const hadPendingTimer = touchTimerRef.current !== null;
         clearTouchHold();
         if (hadPendingTimer && !touchMovedRef.current && touchStartRef.current) {

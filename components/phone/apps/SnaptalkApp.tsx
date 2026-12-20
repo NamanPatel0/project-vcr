@@ -50,20 +50,20 @@ export default function SnaptalkApp({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={`${styles.app} ${styles.snap}`}>
-      <header className={styles.snapHeader}>
-        <div className={styles.snapBrand}>
-          <span className={styles.snapBrandMark}>
+      <header className={styles.appHeader}>
+        <div className={styles.brand}>
+          <span className={`${styles.brandMark} ${styles.snapBrandMark}`}>
             <SnaptalkLogo />
           </span>
-          <span className={styles.snapName}>Snaptalk</span>
+          <span className={`${styles.brandName} ${styles.snapName}`}>
+            Snaptalk
+          </span>
         </div>
-        <div className={styles.snapHeaderRight}>
-          <span className={styles.snapBadge}>{COPY.badge}</span>
-          <CloseButton
-            onClick={onClose}
-            label="Close Snaptalk"
-            className={styles.snapClose}
-          />
+        <div className={styles.headerRight}>
+          <span className={`${styles.badge} ${styles.snapBadge}`}>
+            {COPY.badge}
+          </span>
+          <CloseButton onClick={onClose} label="Close Snaptalk" />
         </div>
       </header>
 
@@ -95,12 +95,20 @@ export default function SnaptalkApp({ onClose }: { onClose: () => void }) {
       </div>
 
       {reply && (
-        <div key={step} className={styles.snapReply} role="status">
+        <div
+          key={step}
+          className={`${styles.reply} ${styles.snapReply}`}
+          role="status"
+        >
           {reply}
         </div>
       )}
 
-      <button type="button" className={styles.snapCta} onClick={trigger}>
+      <button
+        type="button"
+        className={`${styles.cta} ${styles.snapCta}`}
+        onClick={trigger}
+      >
         {COPY.actionLabel}
       </button>
     </div>

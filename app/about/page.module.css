@@ -54,6 +54,10 @@
   top: 32px;
   right: 40px;
   z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 12px 24px;
   border: none;
   border-radius: 999px;
@@ -88,6 +92,12 @@
 .back:active {
   transform: scale(0.96);
 }
+
+.back:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+
 .bio p {
   margin: 0 0 18px;
 }
@@ -107,5 +117,17 @@
     right: 20px;
     padding: 10px 18px;
     font-size: 0.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back {
+    animation: none;
+    transition: none;
+  }
+
+  .back:hover,
+  .back:active {
+    transform: none;
   }
 }

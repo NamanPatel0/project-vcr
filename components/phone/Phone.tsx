@@ -19,7 +19,10 @@ import {
   WifiIcon,
 } from "./icons";
 import LockScreen from "./LockScreen";
-import ParodyAppHost, { type OriginPoint } from "./ParodyAppHost";
+import ParodyAppHost, {
+  prefetchParodyApp,
+  type OriginPoint,
+} from "./ParodyAppHost";
 import {
   LIGHT_SURFACE_APPS,
   type ParodyAppId,
@@ -110,17 +113,25 @@ export default function Phone({
     flashlightRef.current = flashlight;
   }, [flashlight]);
 
-  const setFlashlight = (next: boolean | ((prev: boolean) => boolean)) => {
-    const resolved =
-      typeof next === "function" ? next(flashlightRef.current) : next;
-    flashlightRef.current = resolved;
-    if (controlledFlashlight === undefined) {
-      setInternalFlashlight(resolved);
-    }
-    onFlashlightChange?.(resolved);
-  };
+  const setFlashlight = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved =
+        typeof next === "function" ? next(flashlightRef.current) : next;
+      flashlightRef.current = resolved;
+      if (controlledFlashlight === undefined) {
+        setInternalFlashlight(resolved);
+      }
+      onFlashlightChange?.(resolved);
+    },
+    [controlledFlashlight, onFlashlightChange]
+  );
+
+  const toggleFlashlight = useCallback(() => {
+    setFlashlight((current) => !current);
+  }, [setFlashlight]);
 
   const screenRef = useRef<HTMLDivElement | null>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
   const cameraTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const launchRafRef = useRef<number | null>(null);
@@ -135,15 +146,19 @@ export default function Phone({
     return () => {
       if (cameraTimerRef.current !== null) {
         window.clearTimeout(cameraTimerRef.current);
+        cameraTimerRef.current = null;
       }
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
       }
       if (launchRafRef.current !== null) {
         window.cancelAnimationFrame(launchRafRef.current);
+        launchRafRef.current = null;
       }
       if (shadeProgressRafRef.current !== null) {
         window.cancelAnimationFrame(shadeProgressRafRef.current);
+        shadeProgressRafRef.current = null;
       }
     };
   }, []);
@@ -207,7 +222,7 @@ export default function Phone({
     setShadeProgress(0);
   }, [cancelShadeProgressRaf]);
 
-  const beginShadeDrag = (event: PointerEvent<HTMLDivElement>) => {
+  const beginShadeDrag = useCallback((event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
 
     const screenHeight =
@@ -218,23 +233,27 @@ export default function Phone({
     shadeDraggingRef.current = true;
     setShadeDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
-  };
+  }, []);
 
-  const moveShadeDrag = (event: PointerEvent<HTMLDivElement>) => {
-    if (!shadeDraggingRef.current) return;
+  const moveShadeDrag = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (!shadeDraggingRef.current) return;
 
-    const distance = event.clientY - dragStartYRef.current;
-    const next = Math.max(
-      0,
-      Math.min(
-        1,
-        dragStartProgressRef.current + distance / shadeDragDistanceRef.current
-      )
-    );
-    queueShadeProgress(next);
-  };
+      const distance = event.clientY - dragStartYRef.current;
+      const next = Math.max(
+        0,
+        Math.min(
+          1,
+          dragStartProgressRef.current +
+            distance / shadeDragDistanceRef.current
+        )
+      );
+      queueShadeProgress(next);
+    },
+    [queueShadeProgress]
+  );
 
-  const endShadeDrag = () => {
+  const endShadeDrag = useCallback(() => {
     if (!shadeDraggingRef.current) return;
 
     shadeDraggingRef.current = false;
@@ -245,7 +264,7 @@ export default function Phone({
     } else {
       closeShade();
     }
-  };
+  }, [closeShade, openShade]);
 
   /* ---------------- App launch / dismiss ---------------- */
 
@@ -263,44 +282,57 @@ export default function Phone({
     }
   }, []);
 
-  const launchAppFromElement = (
-    appId: ParodyAppId,
-    el: HTMLElement | null
-  ) => {
-    clearCloseTimer();
-    cancelLaunchRaf();
+  const launchAppFromElement = useCallback(
+    (appId: ParodyAppId, el: HTMLElement | null) => {
+      clearCloseTimer();
+      cancelLaunchRaf();
+      prefetchParodyApp(appId);
+      lastTriggerRef.current = el;
 
-    if (el && screenRef.current) {
-      const elRect = el.getBoundingClientRect();
-      const screenRect = screenRef.current.getBoundingClientRect();
-      const cx = elRect.left + elRect.width / 2 - screenRect.left;
-      const cy = elRect.top + elRect.height / 2 - screenRect.top;
-      setOrigin({
-        xPct: Math.max(8, Math.min(92, (cx / screenRect.width) * 100)),
-        yPct: Math.max(8, Math.min(92, (cy / screenRect.height) * 100)),
-      });
-    } else {
-      setOrigin({ xPct: 50, yPct: 50 });
-    }
+      if (el && screenRef.current) {
+        const elRect = el.getBoundingClientRect();
+        const screenRect = screenRef.current.getBoundingClientRect();
+        const cx = elRect.left + elRect.width / 2 - screenRect.left;
+        const cy = elRect.top + elRect.height / 2 - screenRect.top;
+        setOrigin({
+          xPct: Math.max(8, Math.min(92, (cx / screenRect.width) * 100)),
+          yPct: Math.max(8, Math.min(92, (cy / screenRect.height) * 100)),
+        });
+      } else {
+        setOrigin({ xPct: 50, yPct: 50 });
+      }
 
-    setActiveApp(appId);
-    setAppExpanded(false);
+      setActiveApp(appId);
+      setAppExpanded(false);
 
-    launchRafRef.current = window.requestAnimationFrame(() => {
       launchRafRef.current = window.requestAnimationFrame(() => {
-        setAppExpanded(true);
-        launchRafRef.current = null;
+        launchRafRef.current = window.requestAnimationFrame(() => {
+          setAppExpanded(true);
+          launchRafRef.current = null;
+        });
       });
-    });
-  };
+    },
+    [cancelLaunchRaf, clearCloseTimer]
+  );
 
   const dismissApp = useCallback(() => {
+    const active = document.activeElement;
+    const restoreFocus =
+      active instanceof HTMLElement && active.closest("[data-app]")
+        ? lastTriggerRef.current
+        : null;
+
     cancelLaunchRaf();
     setAppExpanded(false);
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
-      setActiveApp(null);
       closeTimerRef.current = null;
+      setActiveApp(null);
+      if (restoreFocus?.isConnected) {
+        window.requestAnimationFrame(() => {
+          restoreFocus.focus({ preventScroll: true });
+        });
+      }
     }, APP_CLOSE_TRANSITION_MS);
   }, [cancelLaunchRaf, clearCloseTimer]);
 
@@ -324,7 +356,7 @@ export default function Phone({
 
   /* ---------------- Small hardware behaviors ---------------- */
 
-  const triggerCamera = () => {
+  const triggerCamera = useCallback(() => {
     if (cameraTimerRef.current !== null) {
       window.clearTimeout(cameraTimerRef.current);
       cameraTimerRef.current = null;
@@ -334,46 +366,56 @@ export default function Phone({
       setCameraFlash(false);
       cameraTimerRef.current = null;
     }, 220);
-  };
+  }, []);
 
-  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
-    if (shadeOpen) {
-      if (event.deltaY < -15) {
-        const target = event.target as HTMLElement | null;
-        const scroller = target?.closest<HTMLElement>("[data-shade]");
-        // Let the shade scroll its own content before wheel-up closes it.
-        if (scroller && scroller.scrollTop > 0) return;
-        closeShade();
+  const handleWheel = useCallback(
+    (event: WheelEvent<HTMLDivElement>) => {
+      if (shadeOpen) {
+        if (event.deltaY < -15) {
+          const target = event.target as HTMLElement | null;
+          const scroller = target?.closest<HTMLElement>("[data-shade]");
+          // Let the shade scroll its own content before wheel-up closes it.
+          if (scroller && scroller.scrollTop > 0) return;
+          closeShade();
+        }
+        return;
       }
-      return;
-    }
-    if (activeApp) return;
-    if (event.deltaY > 15) openShade();
-  };
+      if (activeApp) return;
+      if (event.deltaY > 15) openShade();
+    },
+    [activeApp, closeShade, openShade, shadeOpen]
+  );
 
-  const handleQuickSetting = (id: QuickSettingId) => {
-    switch (id) {
-      case "internet":
-        if (airplaneMode) setAirplaneMode(false);
-        setWifi((current) => !current);
-        break;
-      case "flashlight":
-        setFlashlight((current) => !current);
-        break;
-      case "modes":
-        setDoNotDisturb((current) => !current);
-        break;
-      case "bluetooth":
-        setBluetooth((current) => !current);
-        break;
-      case "airplane":
-        setAirplaneMode((current) => !current);
-        break;
-      case "share":
-        triggerCamera();
-        break;
-    }
-  };
+  const handleQuickSetting = useCallback(
+    (id: QuickSettingId) => {
+      switch (id) {
+        case "internet":
+          if (airplaneMode) setAirplaneMode(false);
+          setWifi((current) => !current);
+          break;
+        case "flashlight":
+          setFlashlight((current) => !current);
+          break;
+        case "modes":
+          setDoNotDisturb((current) => !current);
+          break;
+        case "bluetooth":
+          setBluetooth((current) => !current);
+          break;
+        case "airplane":
+          setAirplaneMode((current) => !current);
+          break;
+        case "share":
+          triggerCamera();
+          break;
+      }
+    },
+    [airplaneMode, setFlashlight, triggerCamera]
+  );
+
+  const toggleClearedNotifs = useCallback(() => {
+    setClearedNotifs((value) => !value);
+  }, []);
 
   useEffect(() => {
     if (!activeApp) return;
@@ -392,7 +434,7 @@ export default function Phone({
   const lightSurfaceApp =
     activeApp !== null && LIGHT_SURFACE_APPS.has(activeApp);
 
-  const handleHomeIndicator = () => {
+  const handleHomeIndicator = useCallback(() => {
     if (activeApp) {
       dismissApp();
     } else if (unlocked) {
@@ -400,13 +442,26 @@ export default function Phone({
     } else {
       openShade();
     }
-  };
+  }, [activeApp, dismissApp, handleLock, openShade, unlocked]);
 
   const homeIndicatorLabel = activeApp
     ? "Close app"
     : unlocked
       ? "Lock phone"
       : "Open quick settings";
+
+  // Brightness 15–100 maps to a subtle black dim over the whole screen. The
+  // default 65 stays nearly untouched (6%) so the first paint matches the
+  // original screen; the lower half ramps to 40% at the 15 floor.
+  const screenDimOpacity = Math.max(
+    0,
+    Math.min(
+      0.4,
+      brightness >= 65
+        ? ((100 - brightness) / 35) * 0.06
+        : 0.06 + ((65 - brightness) / 50) * 0.34
+    )
+  );
 
   return (
     <div className={styles.phone}>
@@ -431,7 +486,7 @@ export default function Phone({
             date={date}
             flashlight={flashlight}
             onUnlock={handleUnlock}
-            onToggleFlashlight={() => setFlashlight((current) => !current)}
+            onToggleFlashlight={toggleFlashlight}
             onCamera={triggerCamera}
           />
         ) : (
@@ -440,9 +495,10 @@ export default function Phone({
             onSearchChange={setSearchFilter}
             onLaunchApp={launchAppFromElement}
             flashlight={flashlight}
-            onToggleFlashlight={() => setFlashlight((current) => !current)}
+            onToggleFlashlight={toggleFlashlight}
             onTriggerCamera={triggerCamera}
             onLock={handleLock}
+            inert={activeApp !== null}
           />
         )}
 
@@ -501,7 +557,7 @@ export default function Phone({
           flashlight={flashlight}
           onQuickSetting={handleQuickSetting}
           clearedNotifs={clearedNotifs}
-          onToggleClearedNotifs={() => setClearedNotifs((value) => !value)}
+          onToggleClearedNotifs={toggleClearedNotifs}
         />
 
         <div
@@ -536,6 +592,13 @@ export default function Phone({
         </div>
 
         <div className={styles.punchHole} aria-hidden="true" />
+
+        {/* Brightness 15–100 maps to a subtle black dim over the screen */}
+        <div
+          className={styles.brightnessDim}
+          style={{ opacity: screenDimOpacity }}
+          aria-hidden="true"
+        />
 
         <div
           className={`${styles.flashLayer} ${

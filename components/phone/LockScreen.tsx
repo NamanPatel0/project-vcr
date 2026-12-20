@@ -97,6 +97,7 @@ const FingerprintScanner = memo(function FingerprintScanner({
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
     event.preventDefault();
     clearTimers();
     setFailed(false);
@@ -231,11 +232,8 @@ export default memo(function LockScreen({
         </div>
       </div>
 
-      <div
-        className={styles.lockClock}
-        role="timer"
-        aria-label={`${hour}:${minute}`}
-      >
+      <div className={styles.lockClock}>
+        <span className={styles.srOnly}>Time {hour}:{minute}</span>
         <span className={styles.hour} aria-hidden="true">
           {hour}
         </span>

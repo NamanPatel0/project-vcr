@@ -26,24 +26,20 @@ export default function UbrApp({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={`${styles.app} ${styles.ubr}`}>
-      <header className={styles.ubrHeader}>
-        <div className={styles.ubrBrand}>
-          <span className={styles.ubrBrandMark}>
+      <header className={styles.appHeader}>
+        <div className={styles.brand}>
+          <span className={`${styles.brandMark} ${styles.ubrBrandMark}`}>
             <UbrLogo />
           </span>
-          <span className={styles.ubrName}>Ubr</span>
+          <span className={`${styles.brandName} ${styles.ubrName}`}>Ubr</span>
         </div>
 
-        <div className={styles.ubrHeaderRight}>
-          <span className={styles.ubrBadge}>
+        <div className={styles.headerRight}>
+          <span className={`${styles.badge} ${styles.ubrBadge}`}>
             <span className={styles.ubrBadgeDot} aria-hidden="true" />
             {COPY.badge}
           </span>
-          <CloseButton
-            onClick={onClose}
-            label="Close Ubr"
-            className={styles.ubrClose}
-          />
+          <CloseButton onClick={onClose} label="Close Ubr" />
         </div>
       </header>
 
@@ -139,12 +135,16 @@ export default function UbrApp({ onClose }: { onClose: () => void }) {
       </div>
 
       {reply && (
-        <div key={step} className={styles.ubrReply} role="status">
+        <div key={step} className={`${styles.reply} ${styles.ubrReply}`} role="status">
           {reply}
         </div>
       )}
 
-      <button type="button" className={styles.ubrCta} onClick={trigger}>
+      <button
+        type="button"
+        className={`${styles.cta} ${styles.ubrCta}`}
+        onClick={trigger}
+      >
         {COPY.actionLabel}
       </button>
     </div>

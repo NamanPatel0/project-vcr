@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   createContext,
   useCallback,
@@ -11,35 +12,40 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  animate,
-  motion,
-  useMotionValue,
-  useTransform,
-  type AnimationPlaybackControls,
-  type MotionValue,
-} from "framer-motion";
 
-interface Snapshot {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  rotation: number;
-  scale: number;
-  centerX: number;
-  centerY: number;
-  diameter: number;
-  initialCircleScale: number;
-  targetLeft: number;
-  targetTop: number;
-  borderRadius: string;
-  paddingTop: number;
-  paddingLeft: number;
-  paddingRight: number;
-  headingFontSize: number;
-  paragraphFontSize: number;
-  paragraphMarginTop: number;
+import {
+  EASE_IN_OUT,
+  EASE_OUT,
+  Signal,
+  tweenNumber,
+  type TweenControls,
+} from "@/lib/animation";
+import {
+  ABOUT_MOBILE_QUERY,
+  getMediaQuery,
+  prefersReducedMotion,
+} from "@/lib/breakpoints";
+import type { Snapshot } from "./RedSpillOverlay";
+
+// Framer Motion powers the spill overlay only. It is fetched on demand when a
+// transition is actually about to run (and prefetched on sticker hover/press).
+const RedSpillOverlay = dynamic(() => import("./RedSpillOverlay"), {
+  ssr: false,
+});
+
+let overlayPreload: Promise<unknown> | null = null;
+
+/** Warm the overlay chunk before the first hold so the circle appears instantly. */
+export function prefetchRedTransition() {
+  if (typeof window === "undefined") return;
+  if (!overlayPreload) {
+    overlayPreload = import("./RedSpillOverlay").catch((error: unknown) => {
+      // Let a later hover/hold retry after a transient chunk-load failure.
+      overlayPreload = null;
+      throw error;
+    });
+    void overlayPreload.catch(() => undefined);
+  }
 }
 
 type TransitionPhase = "idle" | "holding" | "reversing" | "committed" | "exiting";
@@ -62,24 +68,28 @@ export function useRedTransition() {
 
 const HOLD_DURATION = 0.68;
 const EXIT_NAVIGATION_FALLBACK_MS = 420;
-const EXIT_MIN_SCALE = 0.0001;
-const MOBILE_ABOUT_QUERY = "(max-width: 640px)";
+const ENTRY_NAVIGATION_FALLBACK_MS = 2600;
+
+interface SignalSet {
+  progress: Signal<number>;
+  nudgeX: Signal<number>;
+  nudgeY: Signal<number>;
+}
+
+let safeAreaCache: { key: string; value: number } | null = null;
 
 function readSafeAreaInsetTop() {
+  const key = `${window.innerWidth}x${window.innerHeight}`;
+  if (safeAreaCache?.key === key) return safeAreaCache.value;
+
   const probe = document.createElement("div");
   probe.style.cssText =
     "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);";
   document.body.appendChild(probe);
   const value = parseFloat(window.getComputedStyle(probe).paddingTop) || 0;
   probe.remove();
+  safeAreaCache = { key, value };
   return value;
-}
-
-function readRootFontSize() {
-  return (
-    parseFloat(window.getComputedStyle(document.documentElement).fontSize) ||
-    16
-  );
 }
 
 function measureSnapshot(
@@ -124,7 +134,8 @@ function measureSnapshot(
   // The compact layout uses a fixed top offset (plus safe-area) instead of
   // the desktop 8vh padding; using the desktop formula on mobile made the
   // content jump when the overlay handed off to the page.
-  const targetTop = window.matchMedia(MOBILE_ABOUT_QUERY).matches
+  const isAboutMobile = getMediaQuery(ABOUT_MOBILE_QUERY)?.matches ?? false;
+  const targetTop = isAboutMobile
     ? Math.max(20, readSafeAreaInsetTop()) + 64
     : Math.min(84, Math.max(48, window.innerHeight * 0.08));
 
@@ -167,424 +178,6 @@ function measureSnapshot(
   };
 }
 
-function RedSpillOverlay({
-  snapshot,
-  progress,
-  pointerNudgeX,
-  pointerNudgeY,
-  mode,
-  hideExitBody,
-}: {
-  snapshot: Snapshot;
-  progress: MotionValue<number>;
-  pointerNudgeX: MotionValue<number>;
-  pointerNudgeY: MotionValue<number>;
-  mode: "enter" | "exit";
-  hideExitBody: boolean;
-}) {
-  const isExit = mode === "exit";
-  // Clamp the shared progress so a cancelled or re-grabbed tween can never
-  // extrapolate past its endpoints and make layers shrink/shift harshly.
-  const p = useTransform(progress, (value) =>
-    Math.max(0, Math.min(1, Number(value)))
-  );
-
-  const outerScale = useTransform(
-    p,
-    [0, 0.82, 0.95, 1],
-    [
-      isExit ? EXIT_MIN_SCALE : snapshot.initialCircleScale,
-      1.04,
-      1.11,
-      1.08,
-    ]
-  );
-  const outerRotate = useTransform(p, [0, 1], [0, 64]);
-  const outerRadius = useTransform(
-    p,
-    [0, 0.45, 0.8, 1],
-    [
-      "44% 56% 52% 48% / 48% 42% 58% 52%",
-      "58% 42% 41% 59% / 40% 60% 44% 56%",
-      "47% 53% 56% 44% / 54% 46% 48% 52%",
-      "50% 50% 50% 50% / 50% 50% 50% 50%",
-    ]
-  );
-
-  const innerScale = useTransform(
-    p,
-    [0, 0.88, 1],
-    [
-      isExit ? EXIT_MIN_SCALE : snapshot.initialCircleScale,
-      1.01,
-      1.05,
-    ]
-  );
-  const innerRotate = useTransform(p, [0, 1], [0, -38]);
-  const innerRadius = useTransform(
-    p,
-    [0, 0.5, 1],
-    [
-      "52% 48% 49% 51% / 49% 52% 48% 51%",
-      "42% 58% 55% 45% / 57% 43% 52% 48%",
-      "50% 50% 50% 50% / 50% 50% 50% 50%",
-    ]
-  );
-
-  const drop1X = useTransform(p, [0, 0.45, 0.9, 1], [0, 68, 20, 0]);
-  const drop1Y = useTransform(p, [0, 0.45, 0.9, 1], [0, -46, -12, 0]);
-  const drop1Scale = useTransform(
-    p,
-    [0, 0.15, 0.55, 0.95, 1],
-    isExit ? [0, 1.15, 0.9, 0.4, 0] : [0.2, 1.15, 0.9, 0.4, 0]
-  );
-
-  const drop2X = useTransform(p, [0, 0.5, 0.92, 1], [0, -64, -18, 0]);
-  const drop2Y = useTransform(p, [0, 0.5, 0.92, 1], [0, 52, 14, 0]);
-  const drop2Scale = useTransform(
-    p,
-    [0, 0.2, 0.6, 0.95, 1],
-    isExit ? [0, 1.05, 0.85, 0.35, 0] : [0.15, 1.05, 0.85, 0.35, 0]
-  );
-
-  const ringScale = useTransform(p, [0, 0.75, 1], [0.95, 1.32, 1.45]);
-  const ringOpacity = useTransform(
-    p,
-    [0, 0.15, 0.75, 1],
-    [0, 0.55, 0.2, 0]
-  );
-
-  const pullWeight = useTransform(p, [0, 0.7, 1], [1, 0.6, 0]);
-  const waveX = useTransform([pointerNudgeX, pullWeight], ([px, pw]) =>
-    Number(px) * Number(pw)
-  );
-  const waveY = useTransform([pointerNudgeY, pullWeight], ([py, pw]) =>
-    Number(py) * Number(pw)
-  );
-
-  const aboutRootFontSize = readRootFontSize();
-  const aboutHeadingFontSize = aboutRootFontSize * 2.4;
-  const aboutParagraphFontSize = aboutRootFontSize * 1.25;
-
-  const textX = useTransform(
-    p,
-    [0, 1],
-    [snapshot.left, snapshot.targetLeft - 28]
-  );
-  const textY = useTransform(
-    p,
-    [0, 1],
-    [snapshot.top, snapshot.targetTop - 22]
-  );
-  const textRotate = useTransform(p, [0, 0.45, 1], [snapshot.rotation, -3.5, 0]);
-  const textScale = useTransform(
-    p,
-    [0, 0.5, 1],
-    [snapshot.scale, snapshot.scale * 1.04, 1]
-  );
-  const textPaddingTop = useTransform(
-    p,
-    [0, 1],
-    [`${snapshot.paddingTop}px`, "22px"]
-  );
-  const textPaddingLeft = useTransform(
-    p,
-    [0, 1],
-    [`${snapshot.paddingLeft}px`, "28px"]
-  );
-  const textPaddingRight = useTransform(
-    p,
-    [0, 1],
-    [`${snapshot.paddingRight}px`, "28px"]
-  );
-  const textHeadingFontSize = useTransform(
-    p,
-    [0, 1],
-    [`${snapshot.headingFontSize}px`, `${aboutHeadingFontSize}px`]
-  );
-  const textParagraphFontSize = useTransform(
-    p,
-    [0, 1],
-    [`${snapshot.paragraphFontSize}px`, `${aboutParagraphFontSize}px`]
-  );
-  const textParagraphMarginTop = useTransform(
-    p,
-    [0, 1],
-    [`${snapshot.paragraphMarginTop}px`, "6px"]
-  );
-
-  // Settle completely to y = 0 early so the handoff to /about has zero vertical shift
-  const titleOpacity = useTransform(p, [0.52, 0.78], [0, 1]);
-  const titleY = useTransform(p, [0.52, 0.78], [8, 0]);
-
-  const bioOpacity = useTransform(p, [0.58, 0.86], [0, 1]);
-  const bioY = useTransform(p, [0.58, 0.86], [8, 0]);
-
-  const bodyTop = snapshot.targetTop + 104;
-  const showBody = !(isExit && hideExitBody);
-
-  return (
-    <>
-      {/* Background/circle layer. On enter it sits above everything with the
-          text layer. On exit it stays below the home cards/phone (but above
-          /about) so the shrinking red circle never covers foreground UI. */}
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: isExit ? 15 : 9998,
-          pointerEvents: "none",
-          overflow: "hidden",
-        }}
-      >
-        {mode === "enter" && (
-        <div
-          style={{
-            position: "fixed",
-            top: snapshot.top,
-            left: snapshot.left,
-            width: snapshot.width,
-            height: snapshot.height,
-            backgroundColor: "#ef4f43",
-            borderRadius: snapshot.borderRadius,
-            transform: `rotate(${snapshot.rotation}deg) scale(${snapshot.scale})`,
-            transformOrigin: "center center",
-            zIndex: 1,
-          }}
-        />
-      )}
-
-      <motion.div
-        style={{
-          position: "fixed",
-          top: snapshot.centerY - 54,
-          left: snapshot.centerX - 54,
-          width: 108,
-          height: 108,
-          borderRadius: "50%",
-          border: "2px solid rgba(255, 255, 255, 0.65)",
-          scale: ringScale,
-          opacity: ringOpacity,
-          zIndex: 2,
-          willChange: "transform, opacity",
-        }}
-      />
-
-      <motion.div
-        style={{
-          position: "fixed",
-          top: snapshot.centerY - 18,
-          left: snapshot.centerX - 18,
-          width: 36,
-          height: 36,
-          borderRadius: "48% 52% 56% 44% / 52% 45% 55% 48%",
-          backgroundColor: "#ef4f43",
-          x: drop1X,
-          y: drop1Y,
-          scale: drop1Scale,
-          zIndex: 3,
-          willChange: "transform",
-        }}
-      />
-      <motion.div
-        style={{
-          position: "fixed",
-          top: snapshot.centerY - 14,
-          left: snapshot.centerX - 14,
-          width: 28,
-          height: 28,
-          borderRadius: "55% 45% 44% 56% / 46% 54% 46% 54%",
-          backgroundColor: "#ff6b5e",
-          x: drop2X,
-          y: drop2Y,
-          scale: drop2Scale,
-          zIndex: 3,
-          willChange: "transform",
-        }}
-      />
-
-      <motion.div
-        style={{
-          position: "fixed",
-          top: snapshot.centerY - snapshot.diameter / 2,
-          left: snapshot.centerX - snapshot.diameter / 2,
-          width: snapshot.diameter,
-          height: snapshot.diameter,
-          borderRadius: outerRadius,
-          backgroundColor: "rgba(239, 79, 67, 0.36)",
-          transformOrigin: "center center",
-          x: waveX,
-          y: waveY,
-          scale: outerScale,
-          rotate: outerRotate,
-          zIndex: 4,
-          willChange: "transform",
-        }}
-      />
-
-      <motion.div
-        style={{
-          position: "fixed",
-          top: snapshot.centerY - snapshot.diameter / 2,
-          left: snapshot.centerX - snapshot.diameter / 2,
-          width: snapshot.diameter,
-          height: snapshot.diameter,
-          borderRadius: innerRadius,
-          backgroundColor: "#ef4f43",
-          transformOrigin: "center center",
-          x: waveX,
-          y: waveY,
-          scale: innerScale,
-          rotate: innerRotate,
-          zIndex: 5,
-          willChange: "transform",
-        }}
-      />
-      </div>
-
-      {/* Text layer. It always stays above the home cards (z9998) so the
-          "Hello / my name is" eyebrow can visibly travel from /about back
-          into the sticker in both directions. */}
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 9998,
-          pointerEvents: "none",
-          overflow: "hidden",
-        }}
-      >
-        <motion.div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            x: textX,
-            y: textY,
-            rotate: textRotate,
-            scale: textScale,
-            width: snapshot.width,
-            height: snapshot.height,
-            boxSizing: "border-box",
-            paddingTop: textPaddingTop,
-            paddingLeft: textPaddingLeft,
-            paddingRight: textPaddingRight,
-            color: "#ffffff",
-            transformOrigin: "center center",
-            opacity: 1,
-            zIndex: 6,
-            willChange: "transform",
-          }}
-        >
-          <motion.h2
-            style={{
-              margin: 0,
-              fontSize: textHeadingFontSize,
-              fontWeight: 800,
-              lineHeight: 1,
-            }}
-          >
-            Hello
-          </motion.h2>
-          <motion.p
-            style={{
-              marginTop: textParagraphMarginTop,
-              marginBottom: 0,
-              marginLeft: 0,
-              marginRight: 0,
-              fontSize: textParagraphFontSize,
-              fontWeight: 500,
-            }}
-          >
-            my name is
-          </motion.p>
-        </motion.div>
-
-        {showBody && (
-          <div
-            style={{
-              position: "fixed",
-              top: bodyTop,
-              left: snapshot.targetLeft,
-              right: snapshot.targetLeft,
-              maxWidth: 960,
-              color: "#ffffff",
-              zIndex: 6,
-            }}
-          >
-        <motion.div
-          style={{
-            margin: 0,
-            fontSize: "clamp(3rem, 9vw, 6rem)",
-            fontWeight: 800,
-            letterSpacing: "-0.055em",
-            lineHeight: 0.98,
-            opacity: titleOpacity,
-            y: titleY,
-            willChange: "transform, opacity",
-          }}
-        >
-          Naman Patel
-        </motion.div>
-
-        <motion.div
-          style={{
-            marginTop: 32,
-            maxWidth: 640,
-            fontSize: "clamp(1.1rem, 2vw, 1.35rem)",
-            lineHeight: 1.65,
-            color: "rgba(255, 255, 255, 0.9)",
-            opacity: bioOpacity,
-            y: bioY,
-            willChange: "transform, opacity",
-          }}
-        >
-          <p style={{ margin: "0 0 18px" }}>
-            I write code and design dumb shi at crisp 2am right before I have an
-            exam at 8am in the morning because im just built like that or my
-            brain is just too smooth to prepare for shi.
-          </p>
-          <p style={{ margin: "0 0 18px" }}>
-            I love architecture, neo-gothic, baroque, art deco, indo-sarascenic,
-            brutalist, maybe even bauhaus a little, all sorts of architecture. I
-            once read the whole wiki page of the Cologne Cathedral and then went
-            down the spiral of how up until like the last 200 years, most of the
-            tallest buildings in history were actually curches because of their
-            spire.
-          </p>
-          <p style={{ margin: "0 0 18px" }}>
-            I also love studying internet design styles, frutiger metro, frutiger
-            aero, dark aero, y2k, cybercore, metalheart, EVERYTHING they were
-            all so kewl
-          </p>
-          <p style={{ margin: "0 0 18px" }}>
-            I have atleast 40 different tabs open at any given moment, god save
-            my ram, I love saving pins and markers on the places I&apos;ve been
-            to, I have a HUGE list of places and art galleries to visit in delhi
-            and a decent list of resturants and street food stalls.
-          </p>
-          <p style={{ margin: "0 0 18px" }}>
-            I listen to tyler the creator, vansire, malcolm todd,
-            again&amp;again, some childish gambino here and there while
-            brushing for straight up an hour at times lololol.
-          </p>
-          <p style={{ margin: "0 0 18px" }}>
-            grew up playing battlefield bad company 2, burnout paradise, LOVE LOVE
-            LOVE watch dogs 2, fh3 and assetto corsa.
-          </p>
-          <p style={{ margin: 0 }}>
-            and um I&apos;ve followed all the fast &amp; furious movies very
-            religiously along with transformers. saying I&apos;ve seen tokyo drift
-            and cars 1 like a thousand times wont be too far fetched.
-          </p>
-          </motion.div>
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
-
 export function RedTransitionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -593,12 +186,19 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<TransitionPhase>("idle");
   const [exitBodyHidden, setExitBodyHidden] = useState(false);
 
+  const [signals] = useState<SignalSet>(() => ({
+    progress: new Signal(0),
+    nudgeX: new Signal(0),
+    nudgeY: new Signal(0),
+  }));
+  const { progress, nudgeX, nudgeY } = signals;
+
   const phaseRef = useRef<TransitionPhase>("idle");
   const snapshotRef = useRef<Snapshot | null>(null);
   const targetHrefRef = useRef<string | null>(null);
-  const controlsRef = useRef<AnimationPlaybackControls | null>(null);
-  const nudgeXControlsRef = useRef<AnimationPlaybackControls | null>(null);
-  const nudgeYControlsRef = useRef<AnimationPlaybackControls | null>(null);
+  const progressTweenRef = useRef<TweenControls | null>(null);
+  const nudgeXTweenRef = useRef<TweenControls | null>(null);
+  const nudgeYTweenRef = useRef<TweenControls | null>(null);
   const entrySnapshotRef = useRef<{
     snapshot: Snapshot;
     viewportWidth: number;
@@ -606,19 +206,89 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const exitStartedRef = useRef(false);
   const exitFallbackTimerRef = useRef<number | null>(null);
+  const commitFallbackTimerRef = useRef<number | null>(null);
   const frozenSourceRef = useRef<{
     root: HTMLElement;
     card: HTMLElement | null;
   } | null>(null);
-
-  const progress = useMotionValue(0);
-  const pointerNudgeX = useMotionValue(0);
-  const pointerNudgeY = useMotionValue(0);
+  const detachHoldListenersRef = useRef<(() => void) | null>(null);
+  const attachScheduledRef = useRef(false);
 
   const updatePhase = useCallback((next: TransitionPhase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
+
+  const stopTweens = useCallback(() => {
+    progressTweenRef.current?.stop();
+    progressTweenRef.current = null;
+    nudgeXTweenRef.current?.stop();
+    nudgeXTweenRef.current = null;
+    nudgeYTweenRef.current?.stop();
+    nudgeYTweenRef.current = null;
+  }, []);
+
+  const detachHoldListeners = useCallback(() => {
+    detachHoldListenersRef.current?.();
+    detachHoldListenersRef.current = null;
+  }, []);
+
+  const clearExitFallbackTimer = useCallback(() => {
+    if (exitFallbackTimerRef.current !== null) {
+      window.clearTimeout(exitFallbackTimerRef.current);
+      exitFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const clearCommitFallbackTimer = useCallback(() => {
+    if (commitFallbackTimerRef.current !== null) {
+      window.clearTimeout(commitFallbackTimerRef.current);
+      commitFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const resetOverlay = useCallback(
+    (options: { clearEntrySnapshot?: boolean } = {}) => {
+      stopTweens();
+      clearExitFallbackTimer();
+      clearCommitFallbackTimer();
+      exitStartedRef.current = false;
+      progressTweenRef.current = null;
+      nudgeXTweenRef.current = null;
+      nudgeYTweenRef.current = null;
+      updatePhase("idle");
+      snapshotRef.current = null;
+      setSnapshot(null);
+      targetHrefRef.current = null;
+      progress.set(0);
+      nudgeX.set(0);
+      nudgeY.set(0);
+      if (options.clearEntrySnapshot) {
+        entrySnapshotRef.current = null;
+      }
+    },
+    [
+      clearCommitFallbackTimer,
+      clearExitFallbackTimer,
+      nudgeX,
+      nudgeY,
+      progress,
+      stopTweens,
+      updatePhase,
+    ]
+  );
+
+  const armCommitFallback = useCallback(() => {
+    clearCommitFallbackTimer();
+    commitFallbackTimerRef.current = window.setTimeout(() => {
+      commitFallbackTimerRef.current = null;
+      if (phaseRef.current === "committed") {
+        // Navigation never landed (or was interrupted): don't leave a red
+        // full-screen overlay pinned over the page forever.
+        resetOverlay();
+      }
+    }, ENTRY_NAVIGATION_FALLBACK_MS);
+  }, [clearCommitFallbackTimer, resetOverlay]);
 
   const freezeSourceCard = useCallback((sourceEl: HTMLElement) => {
     if (frozenSourceRef.current) return;
@@ -679,36 +349,85 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   const cancelRedHold = useCallback(() => {
     if (phaseRef.current !== "holding") return;
 
+    detachHoldListeners();
     const current = progress.get();
     const reverseDuration = Math.max(0.24, current * HOLD_DURATION * 0.68);
 
-    controlsRef.current?.stop();
-    nudgeXControlsRef.current?.stop();
-    nudgeYControlsRef.current?.stop();
+    stopTweens();
     updatePhase("reversing");
 
-    nudgeXControlsRef.current = animate(pointerNudgeX, 0, {
+    nudgeXTweenRef.current = tweenNumber(nudgeX, 0, {
       duration: reverseDuration,
-      ease: [0.22, 1, 0.36, 1],
+      ease: EASE_OUT,
     });
-    nudgeYControlsRef.current = animate(pointerNudgeY, 0, {
+    nudgeYTweenRef.current = tweenNumber(nudgeY, 0, {
       duration: reverseDuration,
-      ease: [0.22, 1, 0.36, 1],
+      ease: EASE_OUT,
     });
 
-    controlsRef.current = animate(progress, 0, {
+    progressTweenRef.current = tweenNumber(progress, 0, {
       duration: reverseDuration,
-      ease: [0.22, 1, 0.36, 1],
+      ease: EASE_OUT,
       onComplete: () => {
-        if (phaseRef.current === "reversing") {
-          updatePhase("idle");
-          snapshotRef.current = null;
-          setSnapshot(null);
-          targetHrefRef.current = null;
-        }
+        if (phaseRef.current !== "reversing") return;
+        // No navigation happened, so any entry snapshot captured for this
+        // cancelled hold must not leak into a later /about exit.
+        resetOverlay({ clearEntrySnapshot: true });
       },
     });
-  }, [pointerNudgeX, pointerNudgeY, progress, updatePhase]);
+  }, [
+    detachHoldListeners,
+    nudgeX,
+    nudgeY,
+    progress,
+    resetOverlay,
+    stopTweens,
+    updatePhase,
+  ]);
+
+  const attachHoldListeners = useCallback(() => {
+    if (detachHoldListenersRef.current || attachScheduledRef.current) return;
+    attachScheduledRef.current = true;
+
+    // Attach after the current pointer event has finished dispatching. A tap
+    // starts the transition from its own `pointerup`; attaching synchronously
+    // would let that same event immediately cancel the hold again. The guard
+    // also covers a hold that was cancelled/committed before this runs.
+    queueMicrotask(() => {
+      attachScheduledRef.current = false;
+      if (phaseRef.current !== "holding" || detachHoldListenersRef.current) {
+        return;
+      }
+
+      const onRelease = () => cancelRedHold();
+      const onMove = (event: PointerEvent) => {
+        const snap = snapshotRef.current;
+        if (!snap) return;
+        const nx = Math.max(
+          -22,
+          Math.min(22, (event.clientX - snap.centerX) * 0.08)
+        );
+        const ny = Math.max(
+          -22,
+          Math.min(22, (event.clientY - snap.centerY) * 0.08)
+        );
+        nudgeX.set(nx);
+        nudgeY.set(ny);
+      };
+
+      window.addEventListener("pointerup", onRelease);
+      window.addEventListener("pointercancel", onRelease);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("blur", onRelease);
+
+      detachHoldListenersRef.current = () => {
+        window.removeEventListener("pointerup", onRelease);
+        window.removeEventListener("pointercancel", onRelease);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("blur", onRelease);
+      };
+    });
+  }, [cancelRedHold, nudgeX, nudgeY]);
 
   useEffect(() => {
     if (phase === "idle") {
@@ -731,17 +450,19 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         const remaining = 1 - progress.get();
 
         targetHrefRef.current = href;
-        controlsRef.current?.stop();
-        nudgeXControlsRef.current?.stop();
-        nudgeYControlsRef.current?.stop();
+        stopTweens();
         updatePhase("holding");
+        attachHoldListeners();
 
-        controlsRef.current = animate(progress, 1, {
+        progressTweenRef.current = tweenNumber(progress, 1, {
           duration: Math.max(0.22, remaining * HOLD_DURATION),
-          ease: [0.32, 0.72, 0, 1],
+          ease: EASE_IN_OUT,
           onComplete: () => {
             if (phaseRef.current === "holding" && targetHrefRef.current) {
+              progressTweenRef.current = null;
+              detachHoldListeners();
               updatePhase("committed");
+              armCommitFallback();
               router.push(targetHrefRef.current);
             }
           },
@@ -751,11 +472,17 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
 
       if (phaseRef.current !== "idle") return;
 
+      if (prefersReducedMotion()) {
+        router.push(href);
+        return;
+      }
+
+      prefetchRedTransition();
       freezeSourceCard(sourceEl);
       const nextSnapshot = measureSnapshot(sourceEl);
       progress.set(0);
-      pointerNudgeX.set(0);
-      pointerNudgeY.set(0);
+      nudgeX.set(0);
+      nudgeY.set(0);
       targetHrefRef.current = href;
       snapshotRef.current = nextSnapshot;
       entrySnapshotRef.current = {
@@ -764,27 +491,34 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         viewportHeight: window.innerHeight,
       };
       setSnapshot(nextSnapshot);
-
       updatePhase("holding");
+      attachHoldListeners();
 
-      controlsRef.current?.stop();
-      controlsRef.current = animate(progress, 1, {
+      stopTweens();
+      progressTweenRef.current = tweenNumber(progress, 1, {
         duration: HOLD_DURATION,
-        ease: [0.32, 0.72, 0, 1],
+        ease: EASE_IN_OUT,
         onComplete: () => {
           if (phaseRef.current === "holding" && targetHrefRef.current) {
+            progressTweenRef.current = null;
+            detachHoldListeners();
             updatePhase("committed");
+            armCommitFallback();
             router.push(targetHrefRef.current);
           }
         },
       });
     },
     [
+      armCommitFallback,
+      attachHoldListeners,
+      detachHoldListeners,
       freezeSourceCard,
-      pointerNudgeX,
-      pointerNudgeY,
+      nudgeX,
+      nudgeY,
       progress,
       router,
+      stopTweens,
       updatePhase,
     ]
   );
@@ -792,43 +526,40 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
   const beginExit = useCallback(() => {
     if (phaseRef.current !== "exiting" || exitStartedRef.current) return;
 
-    if (exitFallbackTimerRef.current !== null) {
-      window.clearTimeout(exitFallbackTimerRef.current);
-      exitFallbackTimerRef.current = null;
-    }
-
+    clearExitFallbackTimer();
     exitStartedRef.current = true;
     const current = progress.get();
 
-    controlsRef.current?.stop();
-    controlsRef.current = animate(progress, 0, {
+    stopTweens();
+    progressTweenRef.current = tweenNumber(progress, 0, {
       duration: Math.max(0.24, current * HOLD_DURATION),
-      ease: [0.32, 0.72, 0, 1],
+      ease: EASE_IN_OUT,
       onComplete: () => {
         if (phaseRef.current !== "exiting") return;
-
-        exitStartedRef.current = false;
-        updatePhase("idle");
-        snapshotRef.current = null;
-        setSnapshot(null);
-        targetHrefRef.current = null;
-        entrySnapshotRef.current = null;
+        resetOverlay({ clearEntrySnapshot: true });
       },
     });
-  }, [progress, updatePhase]);
+  }, [clearExitFallbackTimer, progress, resetOverlay, stopTweens]);
 
   const startRedExit = useCallback(
     (sourceEl: HTMLElement | null, href: string) => {
       if (phaseRef.current === "exiting") return;
 
-      // A click must always navigate, even if it lands in the one-frame
-      // window where the entry transition is still committing.
-      if (phaseRef.current !== "idle") {
+      router.prefetch(href);
+
+      // A click must always navigate, even if it lands while the entry
+      // transition is still running (or when the user prefers reduced motion
+      // and we skip the overlay entirely). `committed` is the landed state of
+      // an entry transition and can safely hand off into an exit.
+      if (
+        prefersReducedMotion() ||
+        (phaseRef.current !== "idle" && phaseRef.current !== "committed")
+      ) {
         router.push(href);
         return;
       }
 
-      router.prefetch(href);
+      prefetchRedTransition();
 
       const entry = entrySnapshotRef.current;
       const canReuseEntry =
@@ -849,13 +580,13 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      controlsRef.current?.stop();
-      nudgeXControlsRef.current?.stop();
-      nudgeYControlsRef.current?.stop();
+      stopTweens();
+      clearExitFallbackTimer();
+      clearCommitFallbackTimer();
 
       progress.set(1);
-      pointerNudgeX.set(0);
-      pointerNudgeY.set(0);
+      nudgeX.set(0);
+      nudgeY.set(0);
       targetHrefRef.current = href;
       snapshotRef.current = nextSnapshot;
       exitStartedRef.current = false;
@@ -873,57 +604,31 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
     },
     [
       beginExit,
-      pointerNudgeX,
-      pointerNudgeY,
+      clearCommitFallbackTimer,
+      clearExitFallbackTimer,
+      nudgeX,
+      nudgeY,
       progress,
       router,
+      stopTweens,
       updatePhase,
     ]
   );
 
   useEffect(() => {
     return () => {
-      controlsRef.current?.stop();
-      nudgeXControlsRef.current?.stop();
-      nudgeYControlsRef.current?.stop();
-      if (exitFallbackTimerRef.current !== null) {
-        window.clearTimeout(exitFallbackTimerRef.current);
-        exitFallbackTimerRef.current = null;
-      }
+      stopTweens();
+      detachHoldListeners();
+      clearExitFallbackTimer();
+      clearCommitFallbackTimer();
       frozenSourceRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    if (phase !== "holding") return;
-
-    const handleRelease = () => cancelRedHold();
-    const handleMove = (e: PointerEvent) => {
-      if (!snapshot) return;
-      const nx = Math.max(
-        -22,
-        Math.min(22, (e.clientX - snapshot.centerX) * 0.08)
-      );
-      const ny = Math.max(
-        -22,
-        Math.min(22, (e.clientY - snapshot.centerY) * 0.08)
-      );
-      pointerNudgeX.set(nx);
-      pointerNudgeY.set(ny);
-    };
-
-    window.addEventListener("pointerup", handleRelease);
-    window.addEventListener("pointercancel", handleRelease);
-    window.addEventListener("pointermove", handleMove);
-    window.addEventListener("blur", handleRelease);
-
-    return () => {
-      window.removeEventListener("pointerup", handleRelease);
-      window.removeEventListener("pointercancel", handleRelease);
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("blur", handleRelease);
-    };
-  }, [phase, cancelRedHold, snapshot, pointerNudgeX, pointerNudgeY]);
+  }, [
+    clearCommitFallbackTimer,
+    clearExitFallbackTimer,
+    detachHoldListeners,
+    stopTweens,
+  ]);
 
   useEffect(() => {
     if (
@@ -931,13 +636,9 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
       targetHrefRef.current &&
       pathname === targetHrefRef.current
     ) {
-      updatePhase("idle");
-      snapshotRef.current = null;
-      setSnapshot(null);
-      targetHrefRef.current = null;
-      progress.set(0);
+      resetOverlay();
     }
-  }, [pathname, phase, progress, updatePhase]);
+  }, [pathname, phase, resetOverlay]);
 
   useEffect(() => {
     if (
@@ -988,9 +689,9 @@ export function RedTransitionProvider({ children }: { children: ReactNode }) {
         <RedSpillOverlay
           snapshot={snapshot}
           progress={progress}
-          pointerNudgeX={pointerNudgeX}
-          pointerNudgeY={pointerNudgeY}
-          mode={phase === "exiting" ? "exit" : "enter"}
+          pointerNudgeX={nudgeX}
+          pointerNudgeY={nudgeY}
+          mode={isExiting ? "exit" : "enter"}
           hideExitBody={exitBodyHidden}
         />
       )}

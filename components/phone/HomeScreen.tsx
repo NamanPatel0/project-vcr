@@ -12,6 +12,7 @@ import {
   SunIcon,
 } from "./icons";
 import { GRID_APPS, type ParodyAppId } from "./phoneData";
+import { prefetchParodyApp } from "./ParodyAppHost";
 import styles from "./phone.module.css";
 
 const APP_ICON_CLASS: Record<ParodyAppId, string> = {
@@ -31,6 +32,7 @@ interface HomeScreenProps {
   onToggleFlashlight: () => void;
   onTriggerCamera: () => void;
   onLock: () => void;
+  inert?: boolean;
 }
 
 export default memo(function HomeScreen({
@@ -41,6 +43,7 @@ export default memo(function HomeScreen({
   onToggleFlashlight,
   onTriggerCamera,
   onLock,
+  inert = false,
 }: HomeScreenProps) {
   const query = searchFilter.trim().toLowerCase();
   const matches = (label: string) =>
@@ -52,12 +55,14 @@ export default memo(function HomeScreen({
   const hasAny = visibleApps.length > 0 || showTorch || showCamra;
 
   return (
-    <div className={styles.homeScreen}>
+    <div className={styles.homeScreen} inert={inert || undefined}>
       {/* At-a-glance widgets — same jokes, lighter glass surfaces */}
       <div className={styles.glanceRow}>
         <button
           type="button"
           className={styles.glanceCard}
+          onPointerEnter={() => prefetchParodyApp("spootify")}
+          onFocus={() => prefetchParodyApp("spootify")}
           onClick={(event) => onLaunchApp("spootify", event.currentTarget)}
         >
           <span className={styles.glanceLabel}>Pixel Buds</span>
@@ -74,6 +79,8 @@ export default memo(function HomeScreen({
         <button
           type="button"
           className={styles.glanceCard}
+          onPointerEnter={() => prefetchParodyApp("mapz")}
+          onFocus={() => prefetchParodyApp("mapz")}
           onClick={(event) => onLaunchApp("mapz", event.currentTarget)}
         >
           <span className={styles.glanceLabel}>Partly cloudy</span>
@@ -92,6 +99,8 @@ export default memo(function HomeScreen({
             key={app.id}
             type="button"
             className={styles.appTile}
+            onPointerEnter={() => prefetchParodyApp(app.id)}
+            onFocus={() => prefetchParodyApp(app.id)}
             onClick={(event) => onLaunchApp(app.id, event.currentTarget)}
             aria-label={`Open ${app.label}`}
           >

@@ -12,8 +12,11 @@
   z-index: 999999;
   opacity: 0;
   visibility: hidden;
-  will-change: transform;
   transform-origin: center;
+}
+
+:global(html.custom-cursor-active) .cursor {
+  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {

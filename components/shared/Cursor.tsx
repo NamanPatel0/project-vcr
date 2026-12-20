@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+
+import {
+  FINE_POINTER_QUERY,
+  REDUCED_MOTION_QUERY,
+  getMediaQuery,
+} from "@/lib/breakpoints";
 import styles from "./cursor.module.css";
 
 const REST_SIZE = 18;
@@ -28,9 +34,8 @@ export default function Cursor() {
   const pendingMoveRef = useRef<PendingMove | null>(null);
 
   useEffect(() => {
-    const finePointerQuery = window.matchMedia(
-      "(hover: hover) and (pointer: fine)"
-    );
+    const finePointerQuery = getMediaQuery(FINE_POINTER_QUERY);
+    const reducedMotionQuery = getMediaQuery(REDUCED_MOTION_QUERY);
 
     const applyTransform = (x: number, y: number, size: number) => {
       if (!cursorRef.current) return;
@@ -156,7 +161,8 @@ export default function Cursor() {
       }
 
       if (e.pointerType !== "mouse") return;
-      if (!finePointerQuery.matches) return;
+      if (!finePointerQuery?.matches) return;
+      if (reducedMotionQuery?.matches) return;
       if (performance.now() - lastTouchTimeRef.current <= 600) return;
 
       pendingMoveRef.current = {
@@ -176,6 +182,18 @@ export default function Cursor() {
       }
     };
 
+    const handleFinePointerChange = () => {
+      if (!finePointerQuery?.matches) {
+        hideCursor();
+      }
+    };
+
+    const handleReducedMotionChange = () => {
+      if (reducedMotionQuery?.matches) {
+        hideCursor();
+      }
+    };
+
     // Keep the ref in sync if the class survived a fast refresh.
     customCursorActiveRef.current = document.documentElement.classList.contains(
       "custom-cursor-active"
@@ -186,15 +204,22 @@ export default function Cursor() {
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", hideCursor);
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    finePointerQuery?.addEventListener("change", handleFinePointerChange);
+    reducedMotionQuery?.addEventListener("change", handleReducedMotionChange);
 
     return () => {
-      stopLoop();
+      hideCursor();
       setCustomCursorActive(false);
       window.removeEventListener("touchstart", handleTouch);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointermove", handlePointerMove);
       document.documentElement.removeEventListener("pointerleave", hideCursor);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      finePointerQuery?.removeEventListener("change", handleFinePointerChange);
+      reducedMotionQuery?.removeEventListener(
+        "change",
+        handleReducedMotionChange
+      );
     };
   }, []);
 

@@ -116,21 +116,21 @@ export default function SpootifyApp({ onClose }: { onClose: () => void }) {
         playing ? "" : styles.spootPaused
       }`}
     >
-      <header className={styles.spootHeader}>
-        <div className={styles.spootBrand}>
-          <span className={styles.spootBrandMark}>
+      <header className={styles.appHeader}>
+        <div className={styles.brand}>
+          <span className={`${styles.brandMark} ${styles.spootBrandMark}`}>
             <SpootifyLogo />
           </span>
-          <span className={styles.spootName}>Spootify</span>
+          <span className={`${styles.brandName} ${styles.spootName}`}>
+            Spootify
+          </span>
         </div>
 
-        <div className={styles.spootHeaderRight}>
-          <span className={styles.spootBadge}>{COPY.badge}</span>
-          <CloseButton
-            onClick={onClose}
-            label="Close Spootify"
-            className={styles.spootClose}
-          />
+        <div className={styles.headerRight}>
+          <span className={`${styles.badge} ${styles.spootBadge}`}>
+            {COPY.badge}
+          </span>
+          <CloseButton onClick={onClose} label="Close Spootify" />
         </div>
       </header>
 
@@ -171,7 +171,11 @@ export default function SpootifyApp({ onClose }: { onClose: () => void }) {
       </div>
 
       {reply && (
-        <div key={step} className={styles.spootReply} role="status">
+        <div
+          key={step}
+          className={`${styles.reply} ${styles.spootReply}`}
+          role="status"
+        >
           {reply}
         </div>
       )}
@@ -186,7 +190,11 @@ export default function SpootifyApp({ onClose }: { onClose: () => void }) {
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <button type="button" className={styles.spootCta} onClick={trigger}>
+        <button
+          type="button"
+          className={`${styles.cta} ${styles.spootCta}`}
+          onClick={trigger}
+        >
           {COPY.actionLabel}
         </button>
       </div>

@@ -132,8 +132,8 @@ export default memo(function QuickSettings({
     <div
       data-shade=""
       className={`${styles.shade} ${open ? styles.shadeOpen : ""} ${
-        dragging ? styles.shadeDragging : ""
-      }`}
+        visible ? styles.shadeVisible : ""
+      } ${dragging ? styles.shadeDragging : ""}`}
       aria-hidden={!visible}
       role="dialog"
       aria-label="Quick settings and notifications"

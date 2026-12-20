@@ -1,7 +1,8 @@
 /* =========================================================
    SHARED APP SHELL
-   Each app owns its palette, layout rhythm, type and hero.
-   Only scroll behaviour, close button and reply motion are shared.
+   Each app owns its palette, typography, hero art and content.
+   The header/brand/badge/reply/CTA/close primitives are shared and
+   themed per app via palette classes + --app-* custom properties.
    ========================================================= */
 
 .app {
@@ -29,7 +30,99 @@
   height: 0;
 }
 
+/* ---------- shared shell primitives ----------
+   Structure lives here once; each app supplies only palette/type via its
+   own class alongside the shared class. */
+
+.appHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brandMark {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.brandMark svg {
+  width: 16px;
+  height: 16px;
+}
+
+.brandName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.reply {
+  flex-shrink: 0;
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 8px 11px;
+  border-radius: 14px 14px 14px 5px;
+  font-size: 11px;
+  line-height: 1.35;
+  animation: replyIn 280ms var(--spring-snappy) both;
+}
+
+.cta {
+  flex-shrink: 0;
+  margin-top: auto;
+  width: 100%;
+  min-height: 46px;
+  border: none;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 240ms var(--spring-bouncy),
+    filter 180ms ease;
+}
+
 .closeBtn {
+  position: relative;
   flex-shrink: 0;
   width: 32px;
   height: 32px;
@@ -38,12 +131,23 @@
   place-items: center;
   border-radius: 50%;
   border: 1px solid transparent;
+  background: var(--app-close-bg, rgba(255, 255, 255, 0.08));
+  color: var(--app-close-fg, #eef3f7);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform 240ms var(--spring-bouncy),
     background-color 180ms ease,
     filter 180ms ease;
+}
+
+/* Expand the tap target without changing the visual 32px/36px disc.
+   Default: 32 + 8 = 40px; mobile: 36 + 8 = 44px. */
+.closeBtn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
 }
 
 .closeBtn:active {
@@ -84,43 +188,19 @@
    ========================================================= */
 
 .ubr {
+  --app-close-bg: rgba(255, 255, 255, 0.07);
+  --app-close-fg: #e8eef3;
+  --app-focus-ring: rgba(255, 255, 255, 0.78);
   background:
     radial-gradient(130% 46% at 50% 0%, #1b2430 0%, rgba(9, 11, 14, 0) 68%),
     linear-gradient(180deg, #090b0e 0%, #13171d 100%);
   color: #ffffff;
 }
 
-.ubrHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: 32px;
-}
-
-.ubrBrand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .ubrBrandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   background: #ffffff;
   color: #090b0e;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-}
-
-.ubrBrandMark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .ubrName {
@@ -130,27 +210,10 @@
   color: #ffffff;
 }
 
-.ubrHeaderRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 .ubrBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1;
+  border-color: rgba(255, 255, 255, 0.1);
   color: #b6c1cc;
-  white-space: nowrap;
 }
 
 .ubrBadgeDot {
@@ -170,11 +233,6 @@
   50% {
     opacity: 0.35;
   }
-}
-
-.ubrClose {
-  background: rgba(255, 255, 255, 0.07);
-  color: #e8eef3;
 }
 
 .ubrMap {
@@ -389,34 +447,18 @@
 }
 
 .ubrReply {
-  flex-shrink: 0;
-  align-self: flex-start;
   max-width: 94%;
   padding: 9px 12px;
   border-radius: 14px 14px 14px 6px;
   background: #ffffff;
   color: #0b0e12;
-  font-size: 11px;
   font-weight: 600;
-  line-height: 1.35;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
-  animation: replyIn 280ms var(--spring-snappy) both;
 }
 
 .ubrCta {
-  flex-shrink: 0;
-  margin-top: auto;
-  width: 100%;
-  min-height: 46px;
-  border: none;
-  border-radius: 999px;
   background: #ffffff;
   color: #090b0e;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   box-shadow:
     0 8px 20px rgba(0, 0, 0, 0.35),
     inset 0 -2px 0 rgba(0, 0, 0, 0.08);
@@ -432,41 +474,17 @@
    ========================================================= */
 
 .insta {
+  --app-close-bg: #eadcd0;
+  --app-close-fg: #221612;
+  --app-focus-ring: #221612;
   background: linear-gradient(180deg, #fffaf6 0%, #f6ece3 100%);
   color: #221612;
 }
 
-.instaHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: 32px;
-}
-
-.instaBrand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .instaBrandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   background: linear-gradient(135deg, #e05a36, #b83b24);
   color: #fffaf6;
   box-shadow: 0 4px 10px rgba(184, 59, 36, 0.26);
-}
-
-.instaBrandMark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .instaName {
@@ -476,11 +494,6 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
-  color: #221612;
-}
-
-.instaClose {
-  background: #eadcd0;
   color: #221612;
 }
 
@@ -680,39 +693,17 @@
 }
 
 .instaReply {
-  flex-shrink: 0;
-  align-self: flex-start;
-  max-width: 92%;
-  padding: 8px 11px;
-  border-radius: 14px 14px 14px 5px;
   background: #221612;
   color: #fffaf6;
-  font-size: 11px;
   font-weight: 500;
-  line-height: 1.35;
-  animation: replyIn 280ms var(--spring-snappy) both;
 }
 
 .instaCta {
-  flex-shrink: 0;
-  margin-top: auto;
-  width: 100%;
-  min-height: 46px;
-  border: none;
-  border-radius: 999px;
   background: linear-gradient(180deg, #d85634, #c9462b);
   color: #fffaf6;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   box-shadow:
     0 10px 20px rgba(184, 59, 36, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  transition:
-    transform 240ms var(--spring-bouncy),
-    filter 180ms ease;
 }
 
 /* =========================================================
@@ -721,43 +712,19 @@
    ========================================================= */
 
 .spoot {
+  --app-close-bg: #193123;
+  --app-close-fg: #d9f9e5;
+  --app-focus-ring: #c9ffe0;
   background:
     radial-gradient(120% 52% at 50% 0%, #173326 0%, rgba(11, 20, 15, 0) 66%),
     linear-gradient(180deg, #0b140f 0%, #112118 100%);
   color: #eefaf2;
 }
 
-.spootHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: 32px;
-}
-
-.spootBrand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .spootBrandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   background: #1ed760;
   color: #07130b;
   box-shadow: 0 4px 12px rgba(30, 215, 96, 0.28);
-}
-
-.spootBrandMark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .spootName {
@@ -767,29 +734,10 @@
   color: #eefaf2;
 }
 
-.spootHeaderRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 .spootBadge {
-  padding: 5px 8px;
-  border-radius: 999px;
   background: rgba(30, 215, 96, 0.1);
-  border: 1px solid rgba(30, 215, 96, 0.2);
+  border-color: rgba(30, 215, 96, 0.2);
   color: #6ee79c;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.spootClose {
-  background: #193123;
-  color: #d9f9e5;
 }
 
 .spootArtWrap {
@@ -1010,17 +958,9 @@
 }
 
 .spootReply {
-  flex-shrink: 0;
-  align-self: flex-start;
-  max-width: 92%;
-  padding: 8px 11px;
-  border-radius: 14px 14px 14px 5px;
   background: #eafbf0;
   color: #07130b;
-  font-size: 11px;
   font-weight: 600;
-  line-height: 1.35;
-  animation: replyIn 280ms var(--spring-snappy) both;
 }
 
 .spootControls {
@@ -1061,22 +1001,13 @@
 .spootCta {
   flex: 1;
   min-width: 0;
-  height: 46px;
-  border: none;
-  border-radius: 999px;
+  width: auto;
+  margin-top: 0;
   background: #1ed760;
   color: #04170b;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   box-shadow:
     0 10px 20px rgba(30, 215, 96, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition:
-    transform 240ms var(--spring-bouncy),
-    filter 180ms ease;
 }
 
 /* =========================================================
@@ -1085,6 +1016,9 @@
    ========================================================= */
 
 .chroam {
+  --app-close-bg: #323844;
+  --app-close-fg: #e8eaed;
+  --app-focus-ring: #a9c7ff;
   background: linear-gradient(180deg, #1d2128 0%, #272c35 100%);
   color: #e8eaed;
   font-family:
@@ -1092,37 +1026,10 @@
     Consolas, monospace;
 }
 
-.chroamHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: 32px;
-}
-
-.chroamBrand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .chroamBrandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   background: #8ab4f8;
   color: #141820;
   box-shadow: 0 4px 12px rgba(138, 180, 248, 0.24);
-}
-
-.chroamBrandMark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .chroamName {
@@ -1132,29 +1039,14 @@
   color: #e8eaed;
 }
 
-.chroamHeaderRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 .chroamBadge {
   padding: 5px 7px;
   border-radius: 8px;
   background: rgba(138, 180, 248, 0.1);
-  border: 1px solid rgba(138, 180, 248, 0.22);
+  border-color: rgba(138, 180, 248, 0.22);
   color: #8ab4f8;
   font-size: 9px;
-  font-weight: 600;
   letter-spacing: -0.01em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.chroamClose {
-  background: #323844;
-  color: #e8eaed;
 }
 
 .chroamTabs {
@@ -1391,7 +1283,8 @@
 }
 
 .chroamReply {
-  flex-shrink: 0;
+  align-self: stretch;
+  max-width: none;
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -1402,7 +1295,6 @@
   color: #e8eaed;
   font-size: 10px;
   line-height: 1.45;
-  animation: replyIn 280ms var(--spring-snappy) both;
 }
 
 .chroamPrompt {
@@ -1412,26 +1304,13 @@
 }
 
 .chroamCta {
-  flex-shrink: 0;
-  margin-top: auto;
-  width: 100%;
-  min-height: 46px;
-  border: none;
-  border-radius: 999px;
   background: #8ab4f8;
   color: #141820;
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   box-shadow:
     0 10px 20px rgba(138, 180, 248, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  transition:
-    transform 240ms var(--spring-bouncy),
-    filter 180ms ease;
 }
 
 /* =========================================================
@@ -1440,41 +1319,17 @@
    ========================================================= */
 
 .mapz {
+  --app-close-bg: #d3e1ec;
+  --app-close-fg: #102436;
+  --app-focus-ring: #102436;
   background: linear-gradient(180deg, #eef4f8 0%, #dde8f0 100%);
   color: #102436;
 }
 
-.mapzHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: 32px;
-}
-
-.mapzBrand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .mapzBrandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   background: linear-gradient(160deg, #2b7ae4, #1967d2);
   color: #ffffff;
   box-shadow: 0 4px 10px rgba(25, 103, 210, 0.28);
-}
-
-.mapzBrandMark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .mapzName {
@@ -1484,27 +1339,10 @@
   color: #102436;
 }
 
-.mapzHeaderRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 .mapzBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: 999px;
   background: rgba(25, 103, 210, 0.08);
-  border: 1px solid rgba(25, 103, 210, 0.18);
+  border-color: rgba(25, 103, 210, 0.18);
   color: #1967d2;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .mapzBadgeDot {
@@ -1525,11 +1363,6 @@
     opacity: 0.3;
     transform: scale(0.7);
   }
-}
-
-.mapzClose {
-  background: #d3e1ec;
-  color: #102436;
 }
 
 .mapzMap {
@@ -1700,39 +1533,17 @@
 }
 
 .mapzReply {
-  flex-shrink: 0;
-  align-self: flex-start;
-  max-width: 92%;
-  padding: 8px 11px;
-  border-radius: 14px 14px 14px 5px;
   background: #102436;
   color: #f4f9ff;
-  font-size: 11px;
   font-weight: 500;
-  line-height: 1.35;
-  animation: replyIn 280ms var(--spring-snappy) both;
 }
 
 .mapzCta {
-  flex-shrink: 0;
-  margin-top: auto;
-  width: 100%;
-  min-height: 46px;
-  border: none;
-  border-radius: 999px;
   background: linear-gradient(180deg, #2b78e4, #1967d2);
   color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   box-shadow:
     0 10px 20px rgba(25, 103, 210, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  transition:
-    transform 240ms var(--spring-bouncy),
-    filter 180ms ease;
 }
 
 /* =========================================================
@@ -1741,41 +1552,17 @@
    ========================================================= */
 
 .snap {
+  --app-close-bg: #0e0e0e;
+  --app-close-fg: #fffc00;
+  --app-focus-ring: #0e0e0e;
   background: linear-gradient(180deg, #fffc00 0%, #f2ee00 100%);
   color: #0e0e0e;
 }
 
-.snapHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: 32px;
-}
-
-.snapBrand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .snapBrandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
   background: #0e0e0e;
   color: #fffc00;
   box-shadow: 0 4px 10px rgba(14, 14, 14, 0.26);
-}
-
-.snapBrandMark svg {
-  width: 16px;
-  height: 16px;
 }
 
 .snapName {
@@ -1785,28 +1572,11 @@
   color: #0e0e0e;
 }
 
-.snapHeaderRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 .snapBadge {
-  padding: 5px 8px;
-  border-radius: 999px;
   background: #0e0e0e;
+  border-color: #0e0e0e;
   color: #fffc00;
-  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.snapClose {
-  background: #0e0e0e;
-  color: #fffc00;
 }
 
 .snapFrame {
@@ -1956,39 +1726,18 @@
 }
 
 .snapReply {
-  flex-shrink: 0;
-  align-self: flex-start;
-  max-width: 92%;
-  padding: 8px 11px;
-  border-radius: 14px 14px 14px 5px;
   background: #0e0e0e;
   color: #fffef2;
-  font-size: 11px;
   font-weight: 600;
-  line-height: 1.35;
-  animation: replyIn 280ms var(--spring-snappy) both;
 }
 
 .snapCta {
-  flex-shrink: 0;
-  margin-top: auto;
-  width: 100%;
-  min-height: 46px;
-  border: none;
-  border-radius: 999px;
   background: #0e0e0e;
   color: #fffc00;
-  font-size: 13.5px;
   font-weight: 800;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   box-shadow:
     0 10px 20px rgba(14, 14, 14, 0.26),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  transition:
-    transform 240ms var(--spring-bouncy),
-    filter 180ms ease;
 }
 
 /* =========================================================
@@ -2033,14 +1782,8 @@
 .snapCta:focus-visible,
 .spootPlay:focus-visible,
 .closeBtn:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.75);
+  outline: 2px solid var(--app-focus-ring, rgba(255, 255, 255, 0.75));
   outline-offset: 2px;
-}
-
-.instaCta:focus-visible,
-.mapzCta:focus-visible,
-.snapCta:focus-visible {
-  outline-color: #102436;
 }
 
 /* =========================================================
@@ -2078,5 +1821,20 @@
   .mapzRoute {
     animation: none;
     stroke-dashoffset: 0;
+  }
+
+  .closeBtn,
+  .cta,
+  .spootPlay {
+    transition: none;
+  }
+
+  .closeBtn:hover,
+  .closeBtn:active,
+  .cta:hover,
+  .cta:active,
+  .spootPlay:hover,
+  .spootPlay:active {
+    transform: none;
   }
 }

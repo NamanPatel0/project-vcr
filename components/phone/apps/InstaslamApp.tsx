@@ -225,18 +225,16 @@ export default function InstaslamApp({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={`${styles.app} ${styles.insta}`}>
-      <header className={styles.instaHeader}>
-        <div className={styles.instaBrand}>
-          <span className={styles.instaBrandMark}>
+      <header className={styles.appHeader}>
+        <div className={styles.brand}>
+          <span className={`${styles.brandMark} ${styles.instaBrandMark}`}>
             <InstaslamLogo />
           </span>
-          <span className={styles.instaName}>Instaslam</span>
+          <span className={`${styles.brandName} ${styles.instaName}`}>
+            Instaslam
+          </span>
         </div>
-        <CloseButton
-          onClick={onClose}
-          label="Close Instaslam"
-          className={styles.instaClose}
-        />
+        <CloseButton onClick={onClose} label="Close Instaslam" />
       </header>
 
       <article className={styles.instaPost}>
@@ -278,12 +276,20 @@ export default function InstaslamApp({ onClose }: { onClose: () => void }) {
       </div>
 
       {reply && (
-        <div key={step} className={styles.instaReply} role="status">
+        <div
+          key={step}
+          className={`${styles.reply} ${styles.instaReply}`}
+          role="status"
+        >
           {reply}
         </div>
       )}
 
-      <button type="button" className={styles.instaCta} onClick={trigger}>
+      <button
+        type="button"
+        className={`${styles.cta} ${styles.instaCta}`}
+        onClick={trigger}
+      >
         {COPY.actionLabel}
       </button>
     </div>

@@ -60,20 +60,20 @@ export default function ChroamApp({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={`${styles.app} ${styles.chroam}`}>
-      <header className={styles.chroamHeader}>
-        <div className={styles.chroamBrand}>
-          <span className={styles.chroamBrandMark}>
+      <header className={styles.appHeader}>
+        <div className={styles.brand}>
+          <span className={`${styles.brandMark} ${styles.chroamBrandMark}`}>
             <ChroamLogo />
           </span>
-          <span className={styles.chroamName}>Chroam</span>
+          <span className={`${styles.brandName} ${styles.chroamName}`}>
+            Chroam
+          </span>
         </div>
-        <div className={styles.chroamHeaderRight}>
-          <span className={styles.chroamBadge}>{COPY.badge}</span>
-          <CloseButton
-            onClick={onClose}
-            label="Close Chroam"
-            className={styles.chroamClose}
-          />
+        <div className={styles.headerRight}>
+          <span className={`${styles.badge} ${styles.chroamBadge}`}>
+            {COPY.badge}
+          </span>
+          <CloseButton onClick={onClose} label="Close Chroam" />
         </div>
       </header>
 
@@ -119,7 +119,11 @@ export default function ChroamApp({ onClose }: { onClose: () => void }) {
       </div>
 
       {reply && (
-        <div key={step} className={styles.chroamReply} role="status">
+        <div
+          key={step}
+          className={`${styles.reply} ${styles.chroamReply}`}
+          role="status"
+        >
           <span className={styles.chroamPrompt} aria-hidden="true">
             &gt;
           </span>
@@ -127,7 +131,11 @@ export default function ChroamApp({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      <button type="button" className={styles.chroamCta} onClick={trigger}>
+      <button
+        type="button"
+        className={`${styles.cta} ${styles.chroamCta}`}
+        onClick={trigger}
+      >
         {COPY.actionLabel}
       </button>
     </div>

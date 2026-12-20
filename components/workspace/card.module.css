@@ -17,6 +17,13 @@
     var(--delay, 0s) backwards;
 }
 
+/* Frozen resting pose while the /about exit overlay lands on the sticker. */
+.cardAnchor.cardFrozen {
+  z-index: 14;
+  transition: none;
+  transform: rotate(var(--rot, 0deg));
+}
+
 .card {
   position: relative;
   width: 100%;
@@ -61,6 +68,10 @@
 @media (hover: hover) and (pointer: fine) {
   .cardAnchor:hover {
     transform: translateY(-10px) scale(1.035) rotate(var(--rot, 0deg));
+  }
+
+  .cardAnchor.cardFrozen:hover {
+    transform: rotate(var(--rot, 0deg));
   }
 
   .cardAnchor:hover .card {
@@ -207,6 +218,18 @@
   padding-right: 1.1rem;
   font-size: calc(0.95rem * var(--s, 1));
   color: rgba(35, 35, 35, 0.58);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .sticker .track span {
@@ -476,7 +499,9 @@
 
 @media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   .cardAnchor,
-  .cardAnchor:hover {
+  .cardAnchor:hover,
+  .cardAnchor.cardFrozen,
+  .cardAnchor.cardFrozen:hover {
     position: relative;
     left: auto;
     top: auto;
@@ -536,5 +561,25 @@
     );
     --mobile-h: max(175px, calc(var(--mobile-w) * 170 / 250));
     --mobile-s: clamp(0.85, calc(var(--mobile-w) / 250px), 1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardAnchor,
+  .cardAnchor:hover,
+  .card,
+  .rec,
+  .cursor {
+    animation: none;
+  }
+
+  .cardAnchor,
+  .cardAnchor:hover,
+  .card {
+    transition: none;
+  }
+
+  .cardAnchor:hover {
+    transform: rotate(var(--rot, 0deg));
   }
 }

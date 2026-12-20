@@ -150,23 +150,21 @@ export default function MapzApp({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={`${styles.app} ${styles.mapz}`}>
-      <header className={styles.mapzHeader}>
-        <div className={styles.mapzBrand}>
-          <span className={styles.mapzBrandMark}>
+      <header className={styles.appHeader}>
+        <div className={styles.brand}>
+          <span className={`${styles.brandMark} ${styles.mapzBrandMark}`}>
             <MapzLogo />
           </span>
-          <span className={styles.mapzName}>Mapz</span>
+          <span className={`${styles.brandName} ${styles.mapzName}`}>
+            Mapz
+          </span>
         </div>
-        <div className={styles.mapzHeaderRight}>
-          <span className={styles.mapzBadge}>
+        <div className={styles.headerRight}>
+          <span className={`${styles.badge} ${styles.mapzBadge}`}>
             <span className={styles.mapzBadgeDot} aria-hidden="true" />
             {COPY.badge}
           </span>
-          <CloseButton
-            onClick={onClose}
-            label="Close Mapz"
-            className={styles.mapzClose}
-          />
+          <CloseButton onClick={onClose} label="Close Mapz" />
         </div>
       </header>
 
@@ -191,12 +189,20 @@ export default function MapzApp({ onClose }: { onClose: () => void }) {
       </div>
 
       {reply && (
-        <div key={step} className={styles.mapzReply} role="status">
+        <div
+          key={step}
+          className={`${styles.reply} ${styles.mapzReply}`}
+          role="status"
+        >
           {reply}
         </div>
       )}
 
-      <button type="button" className={styles.mapzCta} onClick={trigger}>
+      <button
+        type="button"
+        className={`${styles.cta} ${styles.mapzCta}`}
+        onClick={trigger}
+      >
         {COPY.actionLabel}
       </button>
     </div>
